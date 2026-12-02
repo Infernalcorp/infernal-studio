@@ -384,7 +384,7 @@ fn SourcesPanel() -> impl IntoView {
             <div class="source-card">
                 <div>
                     <div class="source-name">"INFERNAL / STABLE"</div>
-                    <div class="source-url">"https://infernal-studio.github.io/catalog/catalog.json"</div>
+                    <div class="source-url">"https://raw.githubusercontent.com/Infernalcorp/infernal-catalog/main/catalog.json"</div>
                 </div>
                 <span class="source-state">"ACTIVA"</span>
             </div>
