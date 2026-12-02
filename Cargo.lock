@@ -1777,9 +1777,6 @@ dependencies = [
 name = "infernal-ascii-video"
 version = "0.1.0"
 dependencies = [
- "image",
- "infernal-convert",
- "infernal-media",
  "serde",
  "serde_json",
  "tauri",
