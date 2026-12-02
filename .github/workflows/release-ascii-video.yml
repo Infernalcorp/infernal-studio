@@ -1,0 +1,47 @@
+name: Release ASCII Video
+
+on:
+  push:
+    tags:
+      - "ascii-video-v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Trunk
+        run: cargo install trunk --locked
+      - name: Build ASCII UI
+        working-directory: apps/ascii-video/ui
+        run: trunk build --release
+      - name: Build Tauri app
+        working-directory: apps/ascii-video
+        run: npx --yes @tauri-apps/cli@2 build
+      - name: Package portable ZIP
+        shell: pwsh
+        run: |
+          $version = (Get-Content apps/ascii-video/src-tauri/tauri.conf.json | ConvertFrom-Json).version
+          $src = "apps/ascii-video/src-tauri/target/release"
+          $out = "dist/ascii-video-$version-windows-x64"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          Copy-Item "$src/ascii-video.exe" $out
+          Copy-Item "assets/logos/ascii-video.txt" $out
+          Compress-Archive -Path "$out/*" -DestinationPath "dist/ascii-video-$version-windows-x64.zip" -Force
+          (Get-FileHash "dist/ascii-video-$version-windows-x64.zip" -Algorithm SHA256).Hash.ToLower() > "dist/ascii-video-$version-windows-x64.zip.sha256"
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.zip
+            dist/*.sha256

@@ -1,0 +1,16 @@
+target/
+dist/
+node_modules/
+.venv/
+*.log
+.DS_Store
+Thumbs.db
+data/
+launcher/src-tauri/gen/
+apps/ascii-video/src-tauri/gen/
+catalog/catalog.local.json
+
+tools/bin/
+launcher/ui/public/
+apps/ascii-video/ui/public/
+

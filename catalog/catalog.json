@@ -1,0 +1,160 @@
+{
+    "schema":  1,
+    "generated_at":  "2026-12-02T00:00:00Z",
+    "apps":  [
+                 {
+                     "schema":  1,
+                     "id":  "ascii-video",
+                     "name":  "ASCII Video Studio",
+                     "version":  "0.1.0",
+                     "channel":  "stable",
+                     "min_launcher":  "0.1.0",
+                     "description":  "Convierte video e imagenes en arte ASCII animado.",
+                     "subtitle":  "Video e imagen a ASCII",
+                     "repo":  "https://github.com/infernal-studio/ascii-video",
+                     "logo_ascii":  "   .-------.\n  /  \u003e_    /\n /  /  \\  /\n/__/____\\/\n   |  |\n   |__|",
+                     "entrypoint":  "ascii-video.exe",
+                     "platforms":  {
+                                       "windows-x86_64":  {
+                                                              "url":  "https://github.com/infernal-studio/ascii-video/releases/download/v0.1.0/ascii-video-0.1.0-windows-x64.zip",
+                                                              "sha256":  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                                                              "size":  1
+                                                          }
+                                   },
+                     "published_at":  "2026-12-02T00:00:00Z",
+                     "changelog":  "Primera version de demostracion."
+                 },
+                 {
+                     "schema":  1,
+                     "id":  "photo-craft",
+                     "name":  "PhotoCraft",
+                     "version":  "0.23.1",
+                     "channel":  "stable",
+                     "min_launcher":  "0.1.0",
+                     "description":  "The image editor you already know how to use.",
+                     "subtitle":  "Edicion de imagenes",
+                     "repo":  "https://github.com/infernal-studio/photo-craft",
+                     "logo_ascii":  "  /\\   /\\\n /  \\_/  \\\n|  o   o  |\n \\  ___  /\n  /|   |\\\n /_|___|_\\\n   /   \\",
+                     "entrypoint":  "photo-craft.exe",
+                     "platforms":  {
+                                       "windows-x86_64":  {
+                                                              "url":  "https://github.com/infernal-studio/photo-craft/releases/download/v0.23.1/photo-craft-0.23.1-windows-x64.zip",
+                                                              "sha256":  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                                                              "size":  1
+                                                          }
+                                   },
+                     "published_at":  "2026-12-02T00:00:00Z",
+                     "changelog":  "Primera version de demostracion."
+                 },
+                 {
+                     "schema":  1,
+                     "id":  "vector-craft",
+                     "name":  "VectorCraft",
+                     "version":  "0.25.1",
+                     "channel":  "stable",
+                     "min_launcher":  "0.1.0",
+                     "description":  "Vector illustration, with familiar tools and editable effects.",
+                     "subtitle":  "Ilustracion vectorial",
+                     "repo":  "https://github.com/infernal-studio/vector-craft",
+                     "logo_ascii":  "    /\\    /\\\n   /  \\__/  \\\n  /  o    o  \\\n |   \\____/   |\n  \\__/|  |\\__/\n     /_/\\_\\",
+                     "entrypoint":  "vector-craft.exe",
+                     "platforms":  {
+                                       "windows-x86_64":  {
+                                                              "url":  "https://github.com/infernal-studio/vector-craft/releases/download/v0.25.1/vector-craft-0.25.1-windows-x64.zip",
+                                                              "sha256":  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                                                              "size":  1
+                                                          }
+                                   },
+                     "published_at":  "2026-12-02T00:00:00Z",
+                     "changelog":  "Primera version de demostracion."
+                 },
+                 {
+                     "schema":  1,
+                     "id":  "ani-craft",
+                     "name":  "AniCraft",
+                     "version":  "0.3.0",
+                     "channel":  "stable",
+                     "min_launcher":  "0.1.0",
+                     "description":  "Animacion vectorial 2D.",
+                     "subtitle":  "Animacion vectorial 2D",
+                     "repo":  "https://github.com/infernal-studio/ani-craft",
+                     "logo_ascii":  "   (\\_/)\n   (o.o)\n   /\u003e \u003c\\\n  /|   |\\\n /_|___|_\\",
+                     "entrypoint":  "ani-craft.exe",
+                     "platforms":  {
+                                       "windows-x86_64":  {
+                                                              "url":  "https://github.com/infernal-studio/ani-craft/releases/download/v0.3.0/ani-craft-0.3.0-windows-x64.zip",
+                                                              "sha256":  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                                                              "size":  1
+                                                          }
+                                   },
+                     "published_at":  "2026-12-02T00:00:00Z",
+                     "changelog":  "Primera version de demostracion."
+                 },
+                 {
+                     "schema":  1,
+                     "id":  "cad-craft",
+                     "name":  "CADCraft",
+                     "version":  "0.21.0",
+                     "channel":  "stable",
+                     "min_launcher":  "0.1.0",
+                     "description":  "CAD: diseno y dibujo tecnico.",
+                     "subtitle":  "CAD: diseno y dibujo tecnico",
+                     "repo":  "https://github.com/infernal-studio/cad-craft",
+                     "logo_ascii":  "   ______\n  /_____/|\n  |  ___|/\n  | |  /\\\n  | | /  \\\n  |_|/____\\",
+                     "entrypoint":  "cad-craft.exe",
+                     "platforms":  {
+                                       "windows-x86_64":  {
+                                                              "url":  "https://github.com/infernal-studio/cad-craft/releases/download/v0.21.0/cad-craft-0.21.0-windows-x64.zip",
+                                                              "sha256":  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                                                              "size":  1
+                                                          }
+                                   },
+                     "published_at":  "2026-12-02T00:00:00Z",
+                     "changelog":  "Primera version de demostracion."
+                 },
+                 {
+                     "schema":  1,
+                     "id":  "craft-anything",
+                     "name":  "Craft Anything",
+                     "version":  "0.6.1",
+                     "channel":  "stable",
+                     "min_launcher":  "0.1.0",
+                     "description":  "Descubre como funciona cualquier cosa.",
+                     "subtitle":  "Descubre como funciona cualquier cosa",
+                     "repo":  "https://github.com/infernal-studio/craft-anything",
+                     "logo_ascii":  "     /\\\n    /  \\    __\n   / /\\ \\  /  \\\n  / /  \\ \\/ /\\ \\\n /_/    \\__/  \\_\\\n   |    |  |  |",
+                     "entrypoint":  "craft-anything.exe",
+                     "platforms":  {
+                                       "windows-x86_64":  {
+                                                              "url":  "https://github.com/infernal-studio/craft-anything/releases/download/v0.6.1/craft-anything-0.6.1-windows-x64.zip",
+                                                              "sha256":  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                                                              "size":  1
+                                                          }
+                                   },
+                     "published_at":  "2026-12-02T00:00:00Z",
+                     "changelog":  "Primera version de demostracion."
+                 },
+                 {
+                     "schema":  1,
+                     "id":  "deck-craft",
+                     "name":  "DeckCraft",
+                     "version":  "0.20.0",
+                     "channel":  "stable",
+                     "min_launcher":  "0.1.0",
+                     "description":  "Presentaciones y diapositivas.",
+                     "subtitle":  "Presentaciones y diapositivas",
+                     "repo":  "https://github.com/infernal-studio/deck-craft",
+                     "logo_ascii":  "  .-----------.\n  |  \u003e     _  |\n  |        | | |\n  |        |_| |\n  |___________|\n   /_________\\",
+                     "entrypoint":  "deck-craft.exe",
+                     "platforms":  {
+                                       "windows-x86_64":  {
+                                                              "url":  "https://github.com/infernal-studio/deck-craft/releases/download/v0.20.0/deck-craft-0.20.0-windows-x64.zip",
+                                                              "sha256":  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                                                              "size":  1
+                                                          }
+                                   },
+                     "published_at":  "2026-12-02T00:00:00Z",
+                     "changelog":  "Primera version de demostracion."
+                 }
+             ]
+}

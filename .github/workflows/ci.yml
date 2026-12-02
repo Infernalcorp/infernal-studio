@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  core:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --workspace --exclude infernal-launcher --exclude infernal-ascii-video -- -D warnings
+      - name: Tests
+        run: cargo test -p infernal-protocol -p infernal-convert -p infernal-media -p infernal-hub
+      - name: Catalog contract
+        run: cargo run -p infernal-cli -- catalog check catalog/catalog.json
+
+  wasm:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - name: Launcher UI
+        run: cargo check --manifest-path launcher/ui/Cargo.toml --target wasm32-unknown-unknown
+      - name: ASCII UI
+        run: cargo check --manifest-path apps/ascii-video/ui/Cargo.toml --target wasm32-unknown-unknown
+
+  tauri:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Check Tauri shells
+        run: cargo check -p infernal-launcher -p infernal-ascii-video

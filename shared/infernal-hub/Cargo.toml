@@ -1,0 +1,16 @@
+[package]
+name = "infernal-hub"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+infernal-protocol = { path = "../infernal-protocol" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+semver.workspace = true
+reqwest.workspace = true
+zip.workspace = true
+sha2.workspace = true
+hex.workspace = true

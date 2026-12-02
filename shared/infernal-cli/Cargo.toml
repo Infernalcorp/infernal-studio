@@ -1,0 +1,18 @@
+[package]
+name = "infernal-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "infernal"
+path = "src/main.rs"
+
+[dependencies]
+infernal-convert = { path = "../infernal-convert" }
+infernal-media = { path = "../infernal-media" }
+infernal-protocol = { path = "../infernal-protocol" }
+infernal-hub = { path = "../infernal-hub" }
+anyhow.workspace = true
+clap.workspace = true
+image.workspace = true
