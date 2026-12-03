@@ -7,7 +7,7 @@ y permita desinstalarlo sin tocar las apps instaladas por el hub.
 
 ## Artefactos
 
-- `Infernal Studio_0.1.0_x64-setup.exe` — instalador NSIS generado por Tauri.
+- `Infernal Studio_0.1.1_x64-setup.exe` — instalador NSIS generado por Tauri.
 - `infernal-launcher.exe` — binario del launcher.
 - `mi-app-x.y.z-windows-x64.zip` — ZIP portable de cada app, publicado en su
   propio repositorio y referenciado por el catálogo.
@@ -24,7 +24,7 @@ npx --yes @tauri-apps/cli@2 build
 Salida:
 
 ```text
-launcher/src-tauri/target/release/bundle/nsis/Infernal Studio_0.1.0_x64-setup.exe
+launcher/src-tauri/target/release/bundle/nsis/Infernal Studio_0.1.1_x64-setup.exe
 ```
 
 Configuración relevante en `launcher/src-tauri/tauri.conf.json`:

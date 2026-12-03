@@ -49,14 +49,22 @@ jobs:
           }
           Get-ChildItem -Path $bundle -Recurse -Include *.exe,*.msi |
             Copy-Item -Destination dist
+          Get-ChildItem dist -File | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)" | Out-File -Append -Encoding ascii "dist/SHA256SUMS.txt"
+          }
           Get-ChildItem dist | Format-Table Name, Length
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           body: |
-            ## Infernal Studio 0.1.0
+            ## Infernal Studio ${{ github.ref_name }}
 
-            Descarga **Infernal Studio_0.1.0_x64-setup.exe** y ejecútalo.
-            El instalador crea el acceso directo en el escritorio y en el menú de inicio.
+            Descarga el instalador **..._x64-setup.exe** y ejecútalo.
+            El instalador crea el acceso directo en el escritorio y en el menú de inicio
+            (instalación por usuario, sin administrador).
+
+            Esta versión corrige el arranque en negro: el CSP ahora permite cargar el
+            módulo WASM del frontend. Verifica la descarga con `SHA256SUMS.txt`.
           files: dist/*
           fail_on_unmatched_files: true

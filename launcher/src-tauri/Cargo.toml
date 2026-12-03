@@ -1,8 +1,13 @@
 [package]
 name = "infernal-launcher"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Infernal Studio launcher"
+
+[features]
+# La CLI de Tauri la activa en builds de produccion para embeber el frontend
+# en lugar de cargar el servidor de desarrollo.
+custom-protocol = ["tauri/custom-protocol"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
