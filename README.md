@@ -59,7 +59,7 @@ installer/             Distribución y empaquetado
 ## Requisitos
 
 - Windows 10/11 x64 con WebView2.
-- Rust estable (`rust-toolchain.toml` fija el toolchain de esta máquina).
+- Rust estable (`rust-toolchain.toml` fija `stable`; cada equipo elige MSVC o GNU).
 - [Trunk](https://trunkrs.dev/): `cargo install trunk --locked`.
 - Node.js solo si usas la CLI de Tauri (`npx @tauri-apps/cli@2`).
 - Para releases, MSVC Build Tools (recomendado). GNU/MinGW funciona con las
@@ -78,6 +78,13 @@ trunk serve
 ```
 
 ### Build en Windows con GNU
+
+En esta máquina MSVC no tiene `link.exe`, así que se usa el toolchain GNU con
+un override local (no se fija en el repositorio; CI usa MSVC):
+
+```powershell
+rustup override set stable-x86_64-pc-windows-gnu
+```
 
 `windres` falla si `CARGO_TARGET_DIR` contiene espacios (esta ruta de OneDrive
 los tiene). Usa una carpeta temporal sin espacios:
