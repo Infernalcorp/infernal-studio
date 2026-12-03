@@ -33,6 +33,7 @@ pub fn ensure(app: &AppHandle, force: bool) -> ArtCraftSnapshot {
             }
         }
     }
+    // Retardo opcional para capturar la pantalla de carga en builds de demo.
     #[cfg(debug_assertions)]
     if let Ok(value) = std::env::var("INFERNAL_DEMO_DELAY_MS") {
         if let Ok(ms) = value.parse::<u64>() {
