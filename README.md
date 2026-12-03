@@ -50,7 +50,7 @@ shared/
   infernal-protocol    Contrato del catálogo y manifiestos (sin Tauri)
   infernal-hub         Descarga, verificación, instalación y desinstalación
   infernal-cli         CLI `infernal` para catálogo y hub
-catalog/catalog.json   Catálogo publicado (inicialmente vacío)
+catalog/catalog.json   Catálogo incrustado de respaldo (vacío)
 assets/logos/          Logos ASCII de ejemplo y guía
 docs/                  Arquitectura, catálogo, roadmap
 installer/             Distribución y empaquetado

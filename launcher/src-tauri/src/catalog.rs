@@ -192,7 +192,9 @@ fn notify_updates(app: &AppHandle, previous: &Catalog, current: &Catalog) {
 /// configurado; no bloquea la interfaz.
 pub fn spawn_auto_checker(app: AppHandle) {
     std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_secs(1));
+        // Deja que la interfaz monte y pida su primera comprobación; así se
+        // evita duplicar la descarga y perder el evento de actualización.
+        std::thread::sleep(Duration::from_secs(5));
         loop {
             let (auto, interval, last) = {
                 let state = app.state::<AppState>();

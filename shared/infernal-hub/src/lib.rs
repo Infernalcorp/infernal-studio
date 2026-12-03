@@ -424,17 +424,30 @@ pub fn scan_installed(root: impl AsRef<Path>) -> Result<Vec<InstalledApp>, HubEr
     }
     let mut found = Vec::new();
     for app_entry in fs::read_dir(root)? {
-        let app_entry = app_entry?;
-        if !app_entry.file_type()?.is_dir() {
+        let Ok(app_entry) = app_entry else {
+            continue;
+        };
+        let Ok(file_type) = app_entry.file_type() else {
+            continue;
+        };
+        if !file_type.is_dir() {
             continue;
         }
         let id = app_entry.file_name().to_string_lossy().to_string();
         let app_root = app_entry.path();
         let active = active_version(root, &id).ok().flatten();
+        let Ok(version_entries) = fs::read_dir(&app_root) else {
+            continue;
+        };
         let mut versions: Vec<(Version, PathBuf)> = Vec::new();
-        for version_entry in fs::read_dir(&app_root)? {
-            let version_entry = version_entry?;
-            if !version_entry.file_type()?.is_dir() {
+        for version_entry in version_entries {
+            let Ok(version_entry) = version_entry else {
+                continue;
+            };
+            let Ok(file_type) = version_entry.file_type() else {
+                continue;
+            };
+            if !file_type.is_dir() {
                 continue;
             }
             let name = version_entry.file_name().to_string_lossy().to_string();
@@ -451,11 +464,14 @@ pub fn scan_installed(root: impl AsRef<Path>) -> Result<Vec<InstalledApp>, HubEr
             })
             .or_else(|| versions.into_iter().max_by(|(a, _), (b, _)| a.cmp(b)));
         if let Some((version, path)) = chosen {
-            let record = read_record(&path)?;
+            // Un `install.json` corrupto no debe ocultar el resto de apps.
+            let record = read_record(&path).ok().flatten();
             let manifest = record.as_ref().map(|record| record.manifest.clone());
+            // El ZIP puede traer el ejecutable dentro de una subcarpeta;
+            // resolvemos la ruta real en vez de asumir que está en la raíz.
             let entrypoint = manifest
                 .as_ref()
-                .map(|manifest| path.join(&manifest.entrypoint))
+                .and_then(|manifest| locate_entrypoint(&path, &manifest.entrypoint))
                 .unwrap_or_else(|| path.join("app.exe"));
             found.push(InstalledApp {
                 id,
@@ -621,10 +637,14 @@ mod tests {
     }
 
     fn write_zip(path: &Path) {
+        write_zip_with_entry(path, "demo.exe");
+    }
+
+    fn write_zip_with_entry(path: &Path, entry: &str) {
         let file = File::create(path).unwrap();
         let mut zip = ZipWriter::new(file);
         let options = SimpleFileOptions::default();
-        zip.start_file("demo.exe", options).unwrap();
+        zip.start_file(entry, options).unwrap();
         zip.write_all(b"fake exe").unwrap();
         zip.finish().unwrap();
     }
@@ -651,6 +671,26 @@ mod tests {
         assert_eq!(scanned[0].id, "demo-app");
         assert!(uninstall(root.join("apps"), "demo-app", None).unwrap());
         assert!(scan_installed(root.join("apps")).unwrap().is_empty());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn scan_resolves_nested_entrypoint() {
+        let root = std::env::temp_dir().join(format!("infernal-hub-nested-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let zip_path = root.join("demo.zip");
+        write_zip_with_entry(&zip_path, "bin/demo.exe");
+        let apps = root.join("apps");
+        install_from_zip(&zip_path, &apps, &manifest("0.1.0")).unwrap();
+        let scanned = scan_installed(&apps).unwrap();
+        assert_eq!(scanned.len(), 1);
+        assert!(scanned[0].path.is_file());
+        assert!(scanned[0]
+            .path
+            .to_string_lossy()
+            .replace('\\', "/")
+            .ends_with("bin/demo.exe"));
         let _ = fs::remove_dir_all(&root);
     }
 

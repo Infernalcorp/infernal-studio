@@ -57,7 +57,7 @@ fn App() -> impl IntoView {
 
     let search_ref = create_node_ref::<leptos::html::Input>();
 
-    // Estado inicial y ajustes persistidos.
+    // Estado inicial, ajustes persistidos y primera comprobación.
     spawn_local(async move {
         match api::snapshot().await {
             Ok(snapshot) => {
@@ -66,6 +66,12 @@ fn App() -> impl IntoView {
                 set_snapshot.set(Some(snapshot));
             }
             Err(error) => ctx.error(error),
+        }
+        // La auto-comprobación puede terminar antes de que la interfaz
+        // registre sus eventos. Recuperamos su resultado al montar sin
+        // volver a golpear la red si ya se comprobó hace poco.
+        if let Ok(snapshot) = api::refresh_catalog(false).await {
+            set_snapshot.set(Some(snapshot));
         }
     });
 
@@ -78,6 +84,15 @@ fn App() -> impl IntoView {
 
     api::on_event("job://updated", move |payload| {
         if let Ok(job) = serde_wasm_bindgen::from_value::<models::JobInfo>(payload) {
+            if job.done {
+                if job.success {
+                    ctx.ok(format!("{} lista.", job.app_name));
+                } else if let Some(error) = job.error.clone() {
+                    ctx.error(error);
+                } else {
+                    ctx.info(format!("{} cancelada.", job.app_name));
+                }
+            }
             set_snapshot.update(|current| {
                 if let Some(current) = current.as_mut() {
                     if let Some(existing) = current.jobs.iter_mut().find(|item| item.id == job.id) {

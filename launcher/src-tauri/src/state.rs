@@ -102,7 +102,9 @@ pub fn embedded_catalog() -> Catalog {
 
 pub fn read_json<T: serde::de::DeserializeOwned>(path: &std::path::Path) -> Option<T> {
     let raw = std::fs::read(path).ok()?;
-    serde_json::from_slice(&raw).ok()
+    // Algunos editores guardan con BOM; no debe impedir leer ajustes o caché.
+    let raw = raw.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(&raw);
+    serde_json::from_slice(raw).ok()
 }
 
 pub fn write_json<T: serde::Serialize>(path: &std::path::Path, value: &T) -> Result<(), String> {

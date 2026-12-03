@@ -12,7 +12,7 @@ use crate::util::now_ms;
 
 pub const DEFAULT_SOURCE_ID: &str = "infernal-stable";
 pub const DEFAULT_SOURCE_URL: &str =
-    "https://raw.githubusercontent.com/Infernalcorp/infernal-studio/main/catalog/catalog.json";
+    "https://raw.githubusercontent.com/Infernalcorp/infernal-catalog/main/catalog.json";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CatalogSource {
