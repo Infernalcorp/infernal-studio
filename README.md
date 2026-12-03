@@ -60,6 +60,9 @@ en sus propias pestañas, sin mezclarse.
   `VERIFICANDO`, `EXTRAYENDO`, `INSTALANDO`) y progreso.
 - **Mis Apps**: añade cualquier `.exe`, `.bat` o `.cmd` con el explorador de
   archivos, ponle nombre y lánzalo o ciérralo desde el launcher.
+- **Accesos directos**: al instalar se crean en el Escritorio y el Menú Inicio
+  (aparecen en la búsqueda de Windows) y abren la app a través del launcher,
+  con comprobación de actualizaciones.
 - **Iconos Lucide** embebidos como SVG monocromo, sin dependencias de red.
 - **Ajustes persistentes**: fuentes, intervalos, versiones conservadas,
   notificaciones, movimiento reducido y cierre a la bandeja.

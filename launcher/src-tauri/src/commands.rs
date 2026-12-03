@@ -228,6 +228,7 @@ pub fn rollback_app(app: AppHandle, id: String, version: String) -> Result<Snaps
     }
     infernal_hub::set_active_version(&state.paths.apps, &id, &version)
         .map_err(|error| error.to_string())?;
+    let _ = write_app_shortcuts(&app, &id, false);
     state
         .paths
         .log("INFO", &format!("{id} vuelve a la versión {version}"));
@@ -245,11 +246,18 @@ pub fn uninstall_app(
     if state.running.lock().unwrap().contains_key(&id) {
         return Err("Cierra la app antes de desinstalarla.".to_string());
     }
+    let app_name = infernal_hub::scan_installed(&state.paths.apps)
+        .ok()
+        .and_then(|apps| apps.into_iter().find(|app| app.id == id))
+        .and_then(|app| app.manifest)
+        .map(|manifest| manifest.name)
+        .unwrap_or_else(|| id.clone());
     let removed = infernal_hub::uninstall(&state.paths.apps, &id, version.as_deref())
         .map_err(|error| error.to_string())?;
     if !removed {
         return Err(format!("{id} no estaba instalada."));
     }
+    remove_app_shortcuts(&app, &app_name);
     state.paths.log("INFO", &format!("desinstalada {id}"));
     state.add_notification(Notification::new(
         format!("{id} desinstalada"),
@@ -260,11 +268,10 @@ pub fn uninstall_app(
     state::build_snapshot(&app)
 }
 
-#[tauri::command]
-pub fn launch_app(app: AppHandle, id: String) -> Result<Snapshot, String> {
+fn launch_installed(app: &AppHandle, id: &str) -> Result<(), String> {
     let state = app.state::<AppState>();
-    if state.running.lock().unwrap().contains_key(&id) {
-        return Err("La aplicación ya está en ejecución.".to_string());
+    if state.running.lock().unwrap().contains_key(id) {
+        return Ok(());
     }
     let installed = infernal_hub::scan_installed(&state.paths.apps)
         .map_err(|error| error.to_string())?
@@ -273,13 +280,13 @@ pub fn launch_app(app: AppHandle, id: String) -> Result<Snapshot, String> {
         .ok_or_else(|| format!("{id} no está instalada."))?;
     let mut child = infernal_hub::launch(&installed).map_err(|error| error.to_string())?;
     let pid = child.id();
-    state.running.lock().unwrap().insert(id.clone(), pid);
+    state.running.lock().unwrap().insert(id.to_string(), pid);
     state
         .paths
         .log("INFO", &format!("lanzada {id} (pid {pid})"));
 
     let task_app = app.clone();
-    let task_id = id.clone();
+    let task_id = id.to_string();
     std::thread::spawn(move || {
         let _ = child.wait();
         let state = task_app.state::<AppState>();
@@ -287,9 +294,21 @@ pub fn launch_app(app: AppHandle, id: String) -> Result<Snapshot, String> {
         state.paths.log("INFO", &format!("cerrada {task_id}"));
         state::emit_snapshot(&task_app);
     });
+    Ok(())
+}
 
+#[tauri::command]
+pub fn launch_app(app: AppHandle, id: String) -> Result<Snapshot, String> {
+    launch_installed(&app, &id)?;
     state::emit_snapshot(&app);
     state::build_snapshot(&app)
+}
+
+/// Punto de entrada para abrir una app desde un acceso directo.
+pub fn launch_by_id(app: &AppHandle, id: &str) -> Result<(), String> {
+    launch_installed(app, id)?;
+    state::emit_snapshot(app);
+    Ok(())
 }
 
 #[tauri::command]
@@ -550,6 +569,132 @@ pub fn open_custom_app_folder(app: AppHandle, id: String) -> Result<(), String> 
         .ok_or_else(|| format!("{id} no está añadida."))?;
     let folder = path.parent().unwrap_or_else(|| std::path::Path::new("."));
     util::open_folder(folder).map_err(|error| error.to_string())
+}
+
+fn shortcut_name(name: &str) -> String {
+    let cleaned: String = name
+        .chars()
+        .map(|character| {
+            if character.is_ascii_alphanumeric()
+                || matches!(character, ' ' | '-' | '_' | '.' | '(' | ')')
+            {
+                character
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let cleaned = cleaned.trim().trim_matches('.').to_string();
+    if cleaned.is_empty() {
+        "Infernal Studio".to_string()
+    } else {
+        cleaned
+    }
+}
+
+fn start_menu_programs() -> Option<std::path::PathBuf> {
+    std::env::var_os("APPDATA").map(|base| {
+        std::path::PathBuf::from(base)
+            .join("Microsoft")
+            .join("Windows")
+            .join("Start Menu")
+            .join("Programs")
+    })
+}
+
+fn write_shortcut(
+    launcher: &std::path::Path,
+    app_id: &str,
+    icon: Option<&std::path::Path>,
+    lnk: &std::path::Path,
+) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        let mut link = mslnk::ShellLink::new(launcher).map_err(|error| error.to_string())?;
+        link.set_arguments(Some(format!("--launch {app_id}")));
+        link.set_working_dir(Some(
+            launcher
+                .parent()
+                .unwrap_or_else(|| std::path::Path::new("."))
+                .to_string_lossy()
+                .to_string(),
+        ));
+        if let Some(icon) = icon {
+            link.set_icon_location(Some(icon.to_string_lossy().to_string()));
+        }
+        if let Some(parent) = lnk.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        link.create_lnk(lnk).map_err(|error| error.to_string())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (launcher, app_id, icon, lnk);
+        Err("Los accesos directos solo están disponibles en Windows.".to_string())
+    }
+}
+
+/// Crea (o refresca) los accesos directos de Escritorio y Menú Inicio.
+/// El `.lnk` abre la app a través del launcher (`--launch <id>`) para que
+/// también compruebe actualizaciones.
+fn write_app_shortcuts(app: &AppHandle, id: &str, force: bool) -> Result<usize, String> {
+    let state = app.state::<AppState>();
+    if !force && !state.settings().create_shortcuts {
+        return Ok(0);
+    }
+    let installed = infernal_hub::scan_installed(&state.paths.apps)
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .find(|app| app.id == id)
+        .ok_or_else(|| format!("{id} no está instalada."))?;
+    let name = installed
+        .manifest
+        .as_ref()
+        .map(|manifest| manifest.name.clone())
+        .unwrap_or_else(|| id.to_string());
+    let launcher = std::env::current_exe().map_err(|error| error.to_string())?;
+    let icon = Some(installed.path.as_path());
+    let file_name = format!("{}.lnk", shortcut_name(&name));
+    let mut created = 0;
+    if let Ok(desktop) = app.path().desktop_dir() {
+        if write_shortcut(&launcher, id, icon, &desktop.join(&file_name)).is_ok() {
+            created += 1;
+        }
+    }
+    if let Some(programs) = start_menu_programs() {
+        let folder = programs.join("Infernal Studio");
+        if write_shortcut(&launcher, id, icon, &folder.join(&file_name)).is_ok() {
+            created += 1;
+        }
+    }
+    Ok(created)
+}
+
+fn remove_app_shortcuts(app: &AppHandle, name: &str) {
+    let file_name = format!("{}.lnk", shortcut_name(name));
+    if let Ok(desktop) = app.path().desktop_dir() {
+        let _ = std::fs::remove_file(desktop.join(&file_name));
+    }
+    if let Some(programs) = start_menu_programs() {
+        let folder = programs.join("Infernal Studio");
+        let _ = std::fs::remove_file(folder.join(&file_name));
+        let _ = std::fs::remove_dir(&folder);
+    }
+}
+
+#[tauri::command]
+pub fn create_app_shortcut(app: AppHandle, id: String) -> Result<usize, String> {
+    write_app_shortcuts(&app, &id, true)
+}
+
+pub fn launch_arg_from(args: &[String]) -> Option<String> {
+    args.iter()
+        .position(|arg| arg == "--launch")
+        .and_then(|index| args.get(index + 1).cloned())
+        .or_else(|| {
+            args.iter()
+                .find_map(|arg| arg.strip_prefix("--launch=").map(str::to_string))
+        })
 }
 
 #[tauri::command]
@@ -1189,6 +1334,7 @@ fn run_install(
     match installed {
         Ok(installed) => {
             prune_versions(&state.paths, &manifest.id, keep_versions);
+            let _ = write_app_shortcuts(&app, &manifest.id, false);
             state.paths.log(
                 "INFO",
                 &format!(
@@ -1249,5 +1395,29 @@ fn prune_versions(paths: &crate::paths::AppPaths, id: &str, keep: usize) {
         if infernal_hub::uninstall(&paths.apps, id, Some(&version.to_string())).unwrap_or(false) {
             paths.log("INFO", &format!("limpiada versión antigua {id} {version}"));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_launch_argument() {
+        let args = vec![
+            "infernal-launcher.exe".to_string(),
+            "--launch".to_string(),
+            "ascii-video".to_string(),
+        ];
+        assert_eq!(launch_arg_from(&args), Some("ascii-video".to_string()));
+
+        let args = vec![
+            "infernal-launcher.exe".to_string(),
+            "--launch=ascii-video".to_string(),
+        ];
+        assert_eq!(launch_arg_from(&args), Some("ascii-video".to_string()));
+
+        let args = vec!["infernal-launcher.exe".to_string()];
+        assert_eq!(launch_arg_from(&args), None);
     }
 }

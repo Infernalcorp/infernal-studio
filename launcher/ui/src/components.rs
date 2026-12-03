@@ -1278,6 +1278,15 @@ fn DetailContent(app: AppView) -> impl IntoView {
         }
     });
 
+    let shortcut_button = installed.then(|| {
+        let shortcut_id = id.clone();
+        view! {
+            <button class="button ghost" on:click=move |_| ctx.create_shortcut(shortcut_id.clone())>
+                "ACCESO DIRECTO"
+            </button>
+        }
+    });
+
     let uninstall_button = installed.then(|| {
         let confirm = Confirm::Uninstall {
             id: id.clone(),
@@ -1332,6 +1341,7 @@ fn DetailContent(app: AppView) -> impl IntoView {
             {primary_action}
             {repo_button}
             {folder_button}
+            {shortcut_button}
             {uninstall_button}
         </div>
     }
@@ -1387,6 +1397,12 @@ pub fn SettingsPanel() -> impl IntoView {
                             <div><b>"Buscar actualizaciones del launcher"</b><p>"Al arrancar y cada seis horas."</p></div>
                             <button class=move || if settings().auto_check_updates { "toggle on" } else { "toggle" } on:click=move |_| update_setting(ctx, |settings| settings.auto_check_updates = !settings.auto_check_updates)>
                                 {move || if settings().auto_check_updates { "ON" } else { "OFF" }}
+                            </button>
+                        </div>
+                        <div class="setting-row">
+                            <div><b>"Crear accesos directos"</b><p>"Escritorio y menú Inicio al instalar; abren la app a través del launcher."</p></div>
+                            <button class=move || if settings().create_shortcuts { "toggle on" } else { "toggle" } on:click=move |_| update_setting(ctx, |settings| settings.create_shortcuts = !settings.create_shortcuts)>
+                                {move || if settings().create_shortcuts { "ON" } else { "OFF" }}
                             </button>
                         </div>
                         <div class="setting-row">

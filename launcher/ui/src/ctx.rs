@@ -521,6 +521,21 @@ impl Ctx {
         });
     }
 
+    pub fn create_shortcut(&self, id: String) {
+        let ctx = *self;
+        self.run(
+            Some("Creando acceso directo…".to_string()),
+            api::create_app_shortcut(id),
+            move |created| {
+                if created > 0 {
+                    ctx.ok("Acceso directo creado en el Escritorio y el menú Inicio.");
+                } else {
+                    ctx.error("No se pudo crear el acceso directo.");
+                }
+            },
+        );
+    }
+
     pub fn export_diagnostics(&self) {
         let ctx = *self;
         self.run_busy(

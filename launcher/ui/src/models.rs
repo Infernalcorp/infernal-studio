@@ -32,6 +32,7 @@ pub struct Settings {
     pub auto_check_updates: bool,
     pub update_remind_at: Option<u64>,
     pub update_remind_version: Option<String>,
+    pub create_shortcuts: bool,
 }
 
 impl Default for Settings {
@@ -50,6 +51,7 @@ impl Default for Settings {
             auto_check_updates: true,
             update_remind_at: None,
             update_remind_version: None,
+            create_shortcuts: true,
         }
     }
 }

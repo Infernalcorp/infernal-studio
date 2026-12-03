@@ -222,6 +222,14 @@ pub async fn open_custom_app_folder(id: String) -> Result<(), String> {
     .await
 }
 
+pub async fn create_app_shortcut(id: String) -> Result<usize, String> {
+    call(
+        "create_app_shortcut",
+        object(vec![("id", JsValue::from_str(&id))]),
+    )
+    .await
+}
+
 pub async fn mark_notifications_read(ids: Vec<String>) -> Result<Snapshot, String> {
     let value = serde_wasm_bindgen::to_value(&ids).map_err(|error| error.to_string())?;
     call("mark_notifications_read", object(vec![("ids", value)])).await

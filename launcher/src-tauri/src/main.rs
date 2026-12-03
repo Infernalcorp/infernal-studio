@@ -72,8 +72,19 @@ fn build_tray(app: &mut tauri::App) -> tauri::Result<()> {
 
 fn main() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             show_window(app);
+            if let Some(id) = commands::launch_arg_from(&args) {
+                let handle = app.clone();
+                std::thread::spawn(move || {
+                    if let Err(error) = commands::launch_by_id(&handle, &id) {
+                        handle
+                            .state::<AppState>()
+                            .paths
+                            .log("ERROR", &format!("segunda instancia: {error}"));
+                    }
+                });
+            }
         }))
         .setup(|app| {
             let paths = AppPaths::resolve(app.handle());
@@ -86,6 +97,25 @@ fn main() {
             app.manage(state);
             build_tray(app)?;
             catalog::spawn_auto_checker(app.handle().clone());
+
+            // Abrir una app directamente desde un acceso directo.
+            let args: Vec<String> = std::env::args().collect();
+            if let Some(id) = commands::launch_arg_from(&args) {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(1200));
+                    handle
+                        .state::<AppState>()
+                        .paths
+                        .log("INFO", &format!("acceso directo: abriendo {id}"));
+                    if let Err(error) = commands::launch_by_id(&handle, &id) {
+                        handle
+                            .state::<AppState>()
+                            .paths
+                            .log("ERROR", &format!("acceso directo: {error}"));
+                    }
+                });
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -124,6 +154,7 @@ fn main() {
             commands::launch_custom_app,
             commands::close_custom_app,
             commands::open_custom_app_folder,
+            commands::create_app_shortcut,
             commands::mark_notifications_read,
             commands::mark_all_notifications_read,
             commands::clear_notifications,
