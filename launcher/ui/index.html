@@ -3,34 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
     <title>Infernal Studio</title>
     <link data-trunk rel="css" href="styles/main.css" />
     <link data-trunk rel="copy-dir" href="fonts" />
   </head>
-  <body>
-    <script>
-      window.infernalLaunch = async (id) => {
-        const core = window.__TAURI__ && window.__TAURI__.core;
-        if (!core) return false;
-        try {
-          await core.invoke("launch_app", { id });
-          return true;
-        } catch (error) {
-          console.error("No se pudo lanzar", id, error);
-          return false;
-        }
-      };
-      window.infernalWindow = async (action) => {
-        const api = window.__TAURI__ && window.__TAURI__.window;
-        if (!api) return;
-        const current = api.getCurrentWindow();
-        if (action === "minimize") await current.minimize();
-        if (action === "maximize") {
-          if (await current.isMaximized()) await current.unmaximize();
-          else await current.maximize();
-        }
-        if (action === "close") await current.close();
-      };
-    </script>
-  </body>
+  <body></body>
 </html>

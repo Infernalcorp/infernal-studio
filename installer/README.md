@@ -2,37 +2,83 @@
 
 ## Objetivo
 
-Un instalador de Windows que coloque el launcher, registre la app en el menú
-Inicio y permita desinstalar sin dejar datos de usuario.
+Un instalador de Windows que coloque el launcher, lo registre en el menú Inicio
+y permita desinstalarlo sin tocar las apps instaladas por el hub.
 
 ## Artefactos
 
-- `InfernalStudio-Setup-x.y.z.exe` — instalador (NSIS/MSI generado por Tauri).
-- `InfernalStudio-x.y.z-portable.zip` — launcher portable.
-- `ascii-video-x.y.z-windows-x64.zip` — app instalable desde el hub.
+- `Infernal Studio_0.1.0_x64-setup.exe` — instalador NSIS generado por Tauri.
+- `infernal-launcher.exe` — binario del launcher.
+- `mi-app-x.y.z-windows-x64.zip` — ZIP portable de cada app, publicado en su
+  propio repositorio y referenciado por el catálogo.
 
-## Flujo
+## Generar el instalador
 
-1. El usuario instala el launcher.
-2. El launcher descarga `catalog/catalog.json`.
-3. Al pulsar una app, descarga el ZIP de GitHub Releases, verifica SHA-256 y lo
-   instala en `%LOCALAPPDATA%\InfernalStudio\apps\<id>\<version>\`.
-4. Al desinstalar, se eliminan binarios y datos de la app; las preferencias del
-   usuario se conservan salvo que marque “borrar datos”.
+```powershell
+$env:PATH = "$env:USERPROFILE\w64devkit\bin;$env:USERPROFILE\.cargo\bin;$env:PATH"
+$env:CARGO_TARGET_DIR = "$env:TEMP\opencode\infernal-target"
+cd launcher
+npx --yes @tauri-apps/cli@2 build
+```
 
-## Estado
+Salida:
 
-La lógica de instalación/desinstalación ya vive en `shared/infernal-hub`. El
-empaquetado NSIS/MSI se activa en la fase de release, cuando existan los
-binarios firmados. `bundle.active` está desactivado en los `tauri.conf.json`
-de desarrollo para no requerir iconos de bundle en cada `cargo check`.
+```text
+launcher/src-tauri/target/release/bundle/nsis/Infernal Studio_0.1.0_x64-setup.exe
+```
+
+Configuración relevante en `launcher/src-tauri/tauri.conf.json`:
+
+- `bundle.active: true`
+- `bundle.targets: ["nsis"]`
+- `bundle.icon: ["icons/icon.ico"]`
+- CSP restrictiva con soporte WASM e IPC.
+
+## Flujo del usuario
+
+1. Instala el launcher.
+2. El launcher consulta el catálogo remoto y muestra las apps disponibles.
+3. Al instalar, descarga el ZIP desde GitHub Releases, verifica SHA-256 y lo
+   extrae en `%LOCALAPPDATA%\InfernalStudio\apps\<id>\<versión>\`.
+4. Puede actualizar, cambiar de versión o desinstalar desde la interfaz.
+5. Desinstalar el launcher **no borra** las apps instaladas; el usuario puede
+   eliminarlas desde la propia app o borrando `%LOCALAPPDATA%\InfernalStudio`.
+
+## Release del launcher
+
+El workflow `.github/workflows/release-launcher.yml` se dispara al empujar una
+etiqueta `launcher-vX.Y.Z`:
+
+1. Compila y ejecuta los tests del contrato y del hub.
+2. Genera el instalador NSIS con la CLI de Tauri.
+3. Recoge los artefactos de `bundle/`.
+4. Publica una release de GitHub con notas generadas.
+
+El auto-checker del launcher detecta el `tag_name` y abre la release.
+
+Mientras no haya firma, la actualización del launcher se resuelve abriendo la
+página de la release; no se ejecuta ningún instalador automáticamente.
+
+Variables opcionales del workflow:
+
+- `TAURI_SIGNING_PRIVATE_KEY`
+- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
+
+Sin esas variables el instalador se publica sin firma.
 
 ## Requisitos de build
 
 - Windows 10/11 x64.
 - WebView2.
-- Rust estable.
+- Rust estable con el target `wasm32-unknown-unknown`.
+- Trunk (`cargo install trunk --locked`).
 - Node.js solo para la CLI de Tauri.
-- Trunk.
-- MSVC Build Tools para releases (recomendado); GNU funciona con
+- MSVC Build Tools para releases (recomendado). GNU funciona con
   `CARGO_TARGET_DIR` sin espacios.
+
+## Limpieza
+
+- El launcher no escribe en el registro más allá de lo que hace el instalador
+  NSIS.
+- La integración con ArtCraft es de solo lectura y nunca modifica su registro.
+- Los logs y diagnósticos viven en `%LOCALAPPDATA%\InfernalStudio\logs`.

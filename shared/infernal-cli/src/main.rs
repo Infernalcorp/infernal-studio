@@ -1,11 +1,9 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand};
-use infernal_convert::{convert_image_path, save_png, AsciiOptions};
 use infernal_hub as hub;
-use infernal_media::is_image;
-use infernal_protocol::PlatformAsset;
+use infernal_protocol::{AppManifest, Catalog, PlatformAsset, APP_SCHEMA, CATALOG_SCHEMA};
 
 #[derive(Parser)]
 #[command(name = "infernal", version, about = "Herramientas de Infernal Studio")]
@@ -15,60 +13,65 @@ struct Cli {
 }
 
 #[derive(Subcommand)]
+#[allow(clippy::large_enum_variant)]
 enum Command {
-    /// Convierte una imagen a ASCII (PNG, TXT o HTML).
-    Convert(ConvertArgs),
-    /// Genera un logo ASCII a partir de una imagen.
-    Logo(LogoArgs),
-    /// Valida un catálogo JSON.
+    /// Valida y administra el catálogo JSON.
     Catalog {
         #[command(subcommand)]
         command: CatalogCommand,
     },
-    /// Instala, lista, lanza y desinstala apps del hub.
+    /// Instala, lista, lanza, desinstala y hace rollback de apps del hub.
     Hub {
         #[command(subcommand)]
         command: HubCommand,
     },
 }
 
-#[derive(clap::Args)]
-struct ConvertArgs {
-    input: PathBuf,
-    #[arg(short, long)]
-    out: Option<PathBuf>,
-    #[arg(short, long, default_value_t = 100)]
-    width: usize,
-    #[arg(long, default_value = " .:-=+*#%@")]
-    chars: String,
-    #[arg(long)]
-    invert: bool,
-    #[arg(long, default_value_t = 8)]
-    cell_w: u32,
-    #[arg(long, default_value_t = 14)]
-    cell_h: u32,
-    /// png, txt o html. Si se omite, se deduce de la extensión de salida.
-    #[arg(long)]
-    format: Option<String>,
-}
-
-#[derive(clap::Args)]
-struct LogoArgs {
-    input: PathBuf,
-    #[arg(short, long)]
-    out: Option<PathBuf>,
-    #[arg(short, long, default_value_t = 32)]
-    width: usize,
-    #[arg(long, default_value = " .:-=+*#%@")]
-    chars: String,
-    #[arg(long)]
-    invert: bool,
-}
-
 #[derive(Subcommand)]
+#[allow(clippy::large_enum_variant)]
 enum CatalogCommand {
     /// Comprueba que el catálogo cumple el contrato.
     Check { path: PathBuf },
+    /// Añade o actualiza una app a partir de un ZIP local.
+    Add(AddArgs),
+}
+
+#[derive(clap::Args)]
+struct AddArgs {
+    /// Catálogo a modificar. Se crea si no existe.
+    #[arg(long, default_value = "catalog/catalog.json")]
+    catalog: PathBuf,
+    #[arg(long)]
+    id: String,
+    #[arg(long)]
+    name: String,
+    #[arg(long)]
+    version: String,
+    #[arg(long)]
+    description: String,
+    #[arg(long, default_value = "")]
+    subtitle: String,
+    #[arg(long)]
+    repo: String,
+    #[arg(long)]
+    entrypoint: String,
+    /// ZIP local del que se calculan SHA-256 y tamaño.
+    #[arg(long)]
+    zip: PathBuf,
+    /// URL pública del ZIP (GitHub Releases).
+    #[arg(long)]
+    url: String,
+    #[arg(long, default_value = "windows-x86_64")]
+    platform: String,
+    #[arg(long, default_value = "0.1.0")]
+    min_launcher: String,
+    #[arg(long, default_value = "stable")]
+    channel: String,
+    /// Archivo de texto con el logo ASCII. Si se omite se usa un logo genérico.
+    #[arg(long)]
+    logo_file: Option<PathBuf>,
+    #[arg(long, default_value = "")]
+    changelog: String,
 }
 
 #[derive(Subcommand)]
@@ -108,41 +111,114 @@ enum HubCommand {
         #[arg(long)]
         version: Option<String>,
     },
-    /// Lanza la versión instalada más reciente.
+    /// Lanza la versión activa.
     Launch {
         #[arg(long)]
         root: PathBuf,
         id: String,
     },
+    /// Cambia la versión activa (rollback).
+    Rollback {
+        #[arg(long)]
+        root: PathBuf,
+        id: String,
+        version: String,
+    },
 }
 
 fn main() -> Result<()> {
     match Cli::parse().command {
-        Command::Convert(args) => convert(args, false),
-        Command::Logo(args) => convert(
-            ConvertArgs {
-                input: args.input,
-                out: args.out,
-                width: args.width,
-                chars: args.chars,
-                invert: args.invert,
-                cell_w: 8,
-                cell_h: 14,
-                format: Some("txt".into()),
-            },
-            true,
-        ),
-        Command::Catalog {
-            command: CatalogCommand::Check { path },
-        } => {
+        Command::Catalog { command } => catalog_command(command),
+        Command::Hub { command } => hub_command(command),
+    }
+}
+
+fn catalog_command(command: CatalogCommand) -> Result<()> {
+    match command {
+        CatalogCommand::Check { path } => {
             let raw = std::fs::read_to_string(&path)
                 .with_context(|| format!("no se pudo leer {}", path.display()))?;
-            let catalog = infernal_protocol::Catalog::from_json(&raw)?;
+            let catalog = Catalog::from_json(&raw)?;
             println!("[OK] catálogo válido: {} apps", catalog.apps.len());
             Ok(())
         }
-        Command::Hub { command } => hub_command(command),
+        CatalogCommand::Add(args) => add_app(args),
     }
+}
+
+fn add_app(args: AddArgs) -> Result<()> {
+    if !args.zip.is_file() {
+        bail!("no existe el ZIP: {}", args.zip.display());
+    }
+    let sha256 = hub::sha256_file(&args.zip)?;
+    let size = std::fs::metadata(&args.zip)?.len();
+    let logo_ascii = match args.logo_file.as_ref() {
+        Some(path) => std::fs::read_to_string(path)
+            .with_context(|| format!("no se pudo leer {}", path.display()))?,
+        None => "   .---.\n  /     \\\n |  [ ]  |\n  \\     /\n   '---'".to_string(),
+    };
+
+    let mut catalog = if args.catalog.exists() {
+        let raw = std::fs::read_to_string(&args.catalog)
+            .with_context(|| format!("no se pudo leer {}", args.catalog.display()))?;
+        Catalog::from_json(&raw)?
+    } else {
+        Catalog {
+            schema: CATALOG_SCHEMA,
+            generated_at: unix_timestamp(),
+            apps: Vec::new(),
+        }
+    };
+
+    let mut platforms = std::collections::BTreeMap::new();
+    platforms.insert(
+        args.platform.clone(),
+        PlatformAsset {
+            url: args.url.clone(),
+            sha256,
+            size,
+        },
+    );
+    let manifest = AppManifest {
+        schema: APP_SCHEMA,
+        id: args.id.clone(),
+        name: args.name.clone(),
+        version: args.version.clone(),
+        channel: args.channel.clone(),
+        min_launcher: args.min_launcher.clone(),
+        description: args.description.clone(),
+        subtitle: args.subtitle.clone(),
+        repo: args.repo.clone(),
+        logo_ascii,
+        entrypoint: args.entrypoint.clone(),
+        platforms,
+        published_at: unix_timestamp(),
+        changelog: args.changelog.clone(),
+    };
+    manifest.validate()?;
+
+    if let Some(existing) = catalog.apps.iter_mut().find(|app| app.id == manifest.id) {
+        *existing = manifest;
+    } else {
+        catalog.apps.push(manifest);
+    }
+    catalog.apps.sort_by(|a, b| a.name.cmp(&b.name));
+    catalog.generated_at = unix_timestamp();
+    catalog.validate()?;
+
+    if let Some(parent) = args.catalog.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let mut json = serde_json::to_string_pretty(&catalog)?;
+    json.push('\n');
+    std::fs::write(&args.catalog, json)?;
+    println!(
+        "[OK] {} v{} añadida a {} ({size} bytes)",
+        args.id,
+        args.version,
+        args.catalog.display()
+    );
+    Ok(())
 }
 
 fn hub_command(command: HubCommand) -> Result<()> {
@@ -211,74 +287,19 @@ fn hub_command(command: HubCommand) -> Result<()> {
             );
             Ok(())
         }
+        HubCommand::Rollback { root, id, version } => {
+            hub::set_active_version(&root, &id, &version)?;
+            println!("[OK] {id} activa en v{version}");
+            Ok(())
+        }
     }
 }
 
-fn convert(args: ConvertArgs, logo: bool) -> Result<()> {
-    if !args.input.exists() {
-        bail!("no existe: {}", args.input.display());
-    }
-    if !is_image(&args.input) {
-        bail!("por ahora convert acepta imágenes; el vídeo se integra en la fase de estudio");
-    }
-
-    let options = AsciiOptions {
-        width: args.width,
-        chars: args.chars,
-        invert: args.invert,
-        cell_w: args.cell_w,
-        cell_h: args.cell_h,
-        ..Default::default()
-    };
-    let frame = convert_image_path(&args.input, &options)?;
-    let format = args.format.unwrap_or_else(|| infer_format(&args.out, logo));
-    let out = args
-        .out
-        .unwrap_or_else(|| default_out(&args.input, &format, logo));
-
-    if let Some(parent) = out.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-
-    match format.as_str() {
-        "png" => save_png(&frame, &options, &out)?,
-        "txt" => std::fs::write(&out, frame.text())?,
-        "html" => std::fs::write(&out, frame.html())?,
-        other => bail!("formato no soportado: {other} (usa png, txt o html)"),
-    }
-
-    println!(
-        "[OK] {}x{} → {} ({})",
-        frame.width,
-        frame.height,
-        out.display(),
-        format
-    );
-    Ok(())
-}
-
-fn infer_format(out: &Option<PathBuf>, logo: bool) -> String {
-    if logo {
-        return "txt".into();
-    }
-    match out
-        .as_ref()
-        .and_then(|p| p.extension())
-        .and_then(|e| e.to_str())
-        .map(|e| e.to_ascii_lowercase())
-        .as_deref()
-    {
-        Some("txt") => "txt".into(),
-        Some("html" | "htm") => "html".into(),
-        _ => "png".into(),
-    }
-}
-
-fn default_out(input: &Path, format: &str, logo: bool) -> PathBuf {
-    let stem = input
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("ascii");
-    let suffix = if logo { "-logo" } else { "-ascii" };
-    input.with_file_name(format!("{stem}{suffix}.{format}"))
+fn unix_timestamp() -> String {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let seconds = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0);
+    format!("{seconds}")
 }

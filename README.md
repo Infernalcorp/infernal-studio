@@ -1,83 +1,83 @@
 # Infernal Studio
 
-Monorepo del ecosistema **Infernal Studio**. Todo el código de aplicación es
-Rust: launcher Tauri + Leptos, app Tauri + Leptos y crates compartidos sin
-Python.
+Launcher monocromo para Windows que **descubre, instala, actualiza, desinstala
+y lanza** tus propias aplicaciones desde un catálogo remoto. Incluye una
+pestaña de integración de **solo lectura** con ArtCraft.
 
-![Launcher de Infernal Studio](docs/screenshots/launcher.png)
-
-![ASCII Video Studio con una imagen convertida](docs/screenshots/ascii-video.png)
-
-## Mapa
+Todo el código es Rust: backend Tauri + interfaz Leptos compilada a WebAssembly,
+con crates compartidos para el contrato del catálogo y el motor de instalación.
 
 ```text
-launcher/              Infernal Studio (hub)
-apps/ascii-video/      ASCII Video Studio
+┌──────────────────────────────────────────────┐
+│ INFERNAL STUDIO · APP HUB                    │
+│ ◆ INFERNAL 04   ◇ ARTCRAFT                   │
+├──────────────────────────────────────────────┤
+│ [ TODAS ][ INSTALADAS ][ ACTUALIZABLES ]     │
+│  ┌──────────┐  ┌──────────┐  ┌──────────┐    │
+│  │  ◇ APP   │  │  ◇ APP   │  │  ◇ APP   │    │
+│  │ INSTALAR │  │ ACTUALIZAR│ │  ABRIR   │    │
+│  └──────────┘  └──────────┘  └──────────┘    │
+└──────────────────────────────────────────────┘
+```
+
+## Qué hace
+
+- **Catálogo remoto** con múltiples fuentes, prioridad, ETag y caché offline.
+- **Instalación atómica y versionada** en
+  `%LOCALAPPDATA%\InfernalStudio\apps\<id>\<versión>\`.
+- **Descarga verificada**: SHA-256 obligatorio, límites de tamaño y extracción
+  ZIP segura (sin rutas absolutas ni `..`).
+- **Actualizaciones**: comparación SemVer, actualización individual o de todo,
+  progreso en vivo y cancelación.
+- **Rollback** a cualquier versión instalada y **desinstalación** por versión.
+- **Lanzamiento** de la versión activa, cierre controlado y apertura de carpetas.
+- **Ajustes persistentes**: fuentes, intervalo de comprobación, versiones
+  conservadas, notificaciones, movimiento reducido y cierre a la bandeja.
+- **ArtCraft**: detección local por registro y sistema de archivos, apertura
+  externa de su launcher y de sus apps. Nunca modifica su instalación,
+  registro, firmas ni actualizador.
+- **Bandeja del sistema**, instancia única y auto-comprobación periódica.
+- **Auto-update del launcher** por GitHub Releases: comprueba la última release
+  y abre la página de descarga.
+
+## Mapa del repositorio
+
+```text
+launcher/
+  src-tauri/           Backend Tauri: estado, catálogo, hub, comandos, ArtCraft
+  ui/                  Interfaz Leptos (CSR → WASM) y sistema visual monocromo
 shared/
-  infernal-protocol    Contrato del catálogo y manifiestos
-  infernal-convert     Imagen/frame → ASCII → TXT/HTML/PNG
-  infernal-media       Entrada de medios
-  infernal-hub         Descarga, checksum, instalación y desinstalación
-  infernal-cli         Conversión y administración headless
-catalog/               Catálogo publicado
-assets/logos/          Logos en arte ASCII
+  infernal-protocol    Contrato del catálogo y manifiestos (sin Tauri)
+  infernal-hub         Descarga, verificación, instalación y desinstalación
+  infernal-cli         CLI `infernal` para catálogo y hub
+catalog/catalog.json   Catálogo publicado (inicialmente vacío)
+assets/logos/          Logos ASCII de ejemplo y guía
 docs/                  Arquitectura, catálogo, roadmap
 installer/             Distribución y empaquetado
 ```
 
-## Estado actual
-
-- Launcher monocromo con sigilo ASCII, catálogo embebido de 7 apps, búsqueda,
-  vistas de cuadrícula/lista, paneles de notificaciones/ajustes/detalle y
-  controles de ventana nativos.
-- Conversor de imágenes a ASCII con presets, ancho, inversión, salida TXT,
-  HTML y PNG rasterizado con JetBrains Mono.
-- Hub funcional: descarga, verificación SHA-256, extracción ZIP segura,
-  instalación versionada, listado, lanzamiento y desinstalación.
-- Catálogo de demostración validado por `infernal-protocol`.
-- CI y workflow de release preparados.
-
-Vídeo, presets de reproducción en bucle y exportación de vídeo son la
-siguiente fase (FFmpeg sidecar). La app ya comparte el motor de conversión que
-usará para frames.
-
 ## Requisitos
 
-- Rust estable (`rust-toolchain.toml` fija GNU en esta máquina).
-- Node.js solo para la CLI de Tauri.
-- Trunk: `cargo install trunk --locked`.
-- WebView2 (Windows 11 lo incluye).
-- MSVC Build Tools para releases; GNU/MinGW funciona con las notas de abajo.
+- Windows 10/11 x64 con WebView2.
+- Rust estable (`rust-toolchain.toml` fija el toolchain de esta máquina).
+- [Trunk](https://trunkrs.dev/): `cargo install trunk --locked`.
+- Node.js solo si usas la CLI de Tauri (`npx @tauri-apps/cli@2`).
+- Para releases, MSVC Build Tools (recomendado). GNU/MinGW funciona con las
+  notas de abajo.
 
-## Comandos
+## Desarrollo
 
 ```powershell
-# Tests de los crates compartidos
-cargo test -p infernal-protocol -p infernal-convert -p infernal-media -p infernal-hub
-
-# Catálogo
-cargo run -p infernal-cli -- catalog check catalog/catalog.json
-
-# Imagen → ASCII
-cargo run -p infernal-cli -- convert tests/golden/test-card.png --out out/test-card.png
-cargo run -p infernal-cli -- convert tests/golden/test-card.png --out out/test-card.txt --format txt
-
-# Hub
-cargo run -p infernal-cli -- hub install --catalog catalog/catalog.json --id ascii-video --zip app.zip --root data/apps
-cargo run -p infernal-cli -- hub list --root data/apps
-cargo run -p infernal-cli -- hub launch --root data/apps ascii-video
-cargo run -p infernal-cli -- hub uninstall --root data/apps ascii-video
-
-# Launcher
+# Backend + interfaz en caliente
 cd launcher
 npx --yes @tauri-apps/cli@2 dev
 
-# ASCII Video Studio
-cd apps/ascii-video
-npx --yes @tauri-apps/cli@2 dev
+# Interfaz sola
+cd launcher/ui
+trunk serve
 ```
 
-## Build en Windows con GNU
+### Build en Windows con GNU
 
 `windres` falla si `CARGO_TARGET_DIR` contiene espacios (esta ruta de OneDrive
 los tiene). Usa una carpeta temporal sin espacios:
@@ -87,9 +87,50 @@ $env:PATH = "$env:USERPROFILE\w64devkit\bin;$env:USERPROFILE\.cargo\bin;$env:PAT
 $env:CARGO_TARGET_DIR = "$env:TEMP\opencode\infernal-target"
 ```
 
-En CI y para distribución se usa MSVC, que evita esa limitación.
+## Verificación
+
+```powershell
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test -p infernal-protocol -p infernal-hub
+cargo run -p infernal-cli -- catalog check catalog/catalog.json
+cargo check --manifest-path launcher/ui/Cargo.toml --target wasm32-unknown-unknown
+```
+
+## Publicar una app
+
+Consulta [docs/catalog.md](docs/catalog.md). El flujo resumido:
+
+```powershell
+# 1. Genera el ZIP de tu app y súbelo a GitHub Releases.
+# 2. Añádelo al catálogo (calcula SHA-256 y tamaño automáticamente):
+cargo run -p infernal-cli -- catalog add `
+  --catalog catalog/catalog.json `
+  --id mi-app `
+  --name "Mi App" `
+  --version 1.0.0 `
+  --description "Qué hace mi app." `
+  --repo "https://github.com/usuario/mi-app" `
+  --entrypoint "MiApp.exe" `
+  --zip "dist/mi-app-1.0.0-windows-x64.zip" `
+  --url "https://github.com/usuario/mi-app/releases/download/v1.0.0/mi-app-1.0.0-windows-x64.zip" `
+  --logo-file assets/logos/mi-app.txt
+```
+
+El launcher descubre la nueva entrada en la siguiente comprobación.
+
+## Empaquetado
+
+```powershell
+cd launcher
+npx --yes @tauri-apps/cli@2 build
+```
+
+Genera el instalador NSIS en
+`launcher/src-tauri/target/release/bundle/nsis/`. Los artefactos firmados y la
+publicación automática se documentan en [installer/README.md](installer/README.md).
 
 ## Licencia
 
-MIT para el código propio. JetBrains Mono, Space Grotesk, iconos y FFmpeg
-conservan sus licencias.
+MIT para el código propio. JetBrains Mono, Space Grotesk e iconos conservan sus
+licencias.

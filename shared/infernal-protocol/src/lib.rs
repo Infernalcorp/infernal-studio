@@ -176,20 +176,20 @@ mod tests {
     fn manifest() -> AppManifest {
         AppManifest {
             schema: APP_SCHEMA,
-            id: "ascii-video".into(),
-            name: "ASCII Video Studio".into(),
+            id: "demo-app".into(),
+            name: "Demo App".into(),
             version: "0.1.0".into(),
             channel: "stable".into(),
             min_launcher: "0.1.0".into(),
-            description: "Vídeo e imágenes a ASCII".into(),
-            subtitle: "ASCII".into(),
-            repo: "https://github.com/infernal/ascii-video".into(),
+            description: "Aplicación de ejemplo".into(),
+            subtitle: "Demo".into(),
+            repo: "https://github.com/infernal/demo-app".into(),
             logo_ascii: "  /\\\n /  \\\n/____\\".into(),
-            entrypoint: "ascii-video.exe".into(),
+            entrypoint: "demo-app.exe".into(),
             platforms: [(
                 "windows-x86_64".to_string(),
                 PlatformAsset {
-                    url: "https://github.com/infernal/ascii-video/releases/a.zip".into(),
+                    url: "https://github.com/infernal/demo-app/releases/a.zip".into(),
                     sha256: "a".repeat(64),
                     size: 42,
                 },

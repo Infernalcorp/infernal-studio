@@ -1,0 +1,329 @@
+//! Estado en memoria y persistencia del launcher.
+
+use std::collections::HashMap;
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex, RwLock};
+
+use infernal_protocol::{Catalog, CATALOG_SCHEMA};
+use tauri::{AppHandle, Emitter, Manager};
+
+use crate::model::{
+    CatalogCache, InstalledInfo, JobInfo, Notification, Settings, Snapshot, SourceCache,
+    SourceError, SourceInfo,
+};
+use crate::paths::AppPaths;
+use crate::util;
+
+const EMBEDDED_CATALOG: &str = include_str!("../../../catalog/catalog.json");
+
+pub struct Job {
+    pub info: JobInfo,
+    pub cancel: Arc<AtomicBool>,
+}
+
+pub struct CatalogState {
+    pub catalog: Catalog,
+    pub checked_at: Option<String>,
+    pub last_check_ms: u64,
+    pub offline: bool,
+    pub errors: Vec<SourceError>,
+    pub etags: HashMap<String, SourceCache>,
+}
+
+pub struct AppState {
+    pub paths: AppPaths,
+    pub settings: Mutex<Settings>,
+    pub catalog: RwLock<CatalogState>,
+    pub jobs: Mutex<HashMap<String, Job>>,
+    pub running: Mutex<HashMap<String, u32>>,
+    pub notifications: Mutex<Vec<Notification>>,
+    pub artcraft: Mutex<Option<crate::model::ArtCraftSnapshot>>,
+    /// Serializa las escrituras de instalación (una descarga/instalación a la vez).
+    pub write_lock: Mutex<()>,
+}
+
+impl AppState {
+    pub fn new(paths: AppPaths) -> Self {
+        let settings = load_settings(&paths);
+        let notifications = load_notifications(&paths);
+        let (catalog, checked_at, etags) = load_catalog_cache(&paths);
+        Self {
+            paths,
+            settings: Mutex::new(settings),
+            catalog: RwLock::new(CatalogState {
+                catalog,
+                checked_at,
+                last_check_ms: 0,
+                offline: false,
+                errors: Vec::new(),
+                etags,
+            }),
+            jobs: Mutex::new(HashMap::new()),
+            running: Mutex::new(HashMap::new()),
+            notifications: Mutex::new(notifications),
+            artcraft: Mutex::new(None),
+            write_lock: Mutex::new(()),
+        }
+    }
+
+    pub fn settings(&self) -> Settings {
+        self.settings.lock().unwrap().clone()
+    }
+
+    pub fn save_settings(&self) -> Result<(), String> {
+        let settings = self.settings.lock().unwrap().clone();
+        save_settings(&self.paths, &settings)
+    }
+
+    pub fn add_notification(&self, notification: Notification) {
+        if !self.settings().notifications {
+            return;
+        }
+        let list = {
+            let mut list = self.notifications.lock().unwrap();
+            list.push(notification.clone());
+            if list.len() > 100 {
+                let drain = list.len() - 100;
+                list.drain(0..drain);
+            }
+            list.clone()
+        };
+        let _ = save_notifications(&self.paths, &list);
+    }
+}
+
+pub fn embedded_catalog() -> Catalog {
+    Catalog::from_json(EMBEDDED_CATALOG).unwrap_or(Catalog {
+        schema: CATALOG_SCHEMA,
+        generated_at: String::new(),
+        apps: Vec::new(),
+    })
+}
+
+pub fn read_json<T: serde::de::DeserializeOwned>(path: &std::path::Path) -> Option<T> {
+    let raw = std::fs::read(path).ok()?;
+    serde_json::from_slice(&raw).ok()
+}
+
+pub fn write_json<T: serde::Serialize>(path: &std::path::Path, value: &T) -> Result<(), String> {
+    let raw = serde_json::to_vec_pretty(value).map_err(|error| error.to_string())?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    let tmp = path.with_extension("tmp");
+    std::fs::write(&tmp, raw).map_err(|error| error.to_string())?;
+    if path.exists() {
+        std::fs::remove_file(path).map_err(|error| error.to_string())?;
+    }
+    std::fs::rename(&tmp, path).map_err(|error| error.to_string())
+}
+
+pub fn load_settings(paths: &AppPaths) -> Settings {
+    read_json(&paths.settings_file()).unwrap_or_default()
+}
+
+pub fn save_settings(paths: &AppPaths, settings: &Settings) -> Result<(), String> {
+    write_json(&paths.settings_file(), settings)
+}
+
+pub fn load_notifications(paths: &AppPaths) -> Vec<Notification> {
+    read_json(&paths.notifications_file()).unwrap_or_default()
+}
+
+pub fn save_notifications(paths: &AppPaths, notifications: &[Notification]) -> Result<(), String> {
+    write_json(&paths.notifications_file(), &notifications)
+}
+
+pub fn load_catalog_cache(
+    paths: &AppPaths,
+) -> (Catalog, Option<String>, HashMap<String, SourceCache>) {
+    if let Some(cache) = read_json::<CatalogCache>(&paths.catalog_cache_file()) {
+        if cache.catalog.validate().is_ok() {
+            return (cache.catalog, cache.checked_at, cache.etags);
+        }
+    }
+    (embedded_catalog(), None, HashMap::new())
+}
+
+pub fn save_catalog_cache(
+    paths: &AppPaths,
+    catalog: &Catalog,
+    checked_at: Option<&str>,
+    etags: &HashMap<String, SourceCache>,
+) -> Result<(), String> {
+    let cache = CatalogCache {
+        schema: 1,
+        catalog: catalog.clone(),
+        checked_at: checked_at.map(str::to_string),
+        etags: etags.clone(),
+    };
+    write_json(&paths.catalog_cache_file(), &cache)
+}
+
+pub fn build_snapshot(app: &AppHandle) -> Result<Snapshot, String> {
+    let state = app.state::<AppState>();
+    let settings = state.settings();
+    let (catalog, checked_at, offline, errors) = {
+        let catalog = state.catalog.read().unwrap();
+        (
+            catalog.catalog.clone(),
+            catalog.checked_at.clone(),
+            catalog.offline,
+            catalog.errors.clone(),
+        )
+    };
+
+    let installed_raw = infernal_hub::scan_installed(&state.paths.apps).unwrap_or_default();
+
+    let mut running: Vec<String> = {
+        let mut running = state.running.lock().unwrap();
+        running.retain(|_, pid| util::is_pid_running(*pid));
+        running.keys().cloned().collect()
+    };
+    running.sort();
+
+    let mut installed = Vec::new();
+    for app in installed_raw {
+        let versions = infernal_hub::installed_versions(&state.paths.apps, &app.id)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|version| version.to_string())
+            .collect::<Vec<_>>();
+        let active = infernal_hub::active_version(&state.paths.apps, &app.id)
+            .ok()
+            .flatten()
+            .map(|version| version.to_string())
+            .unwrap_or_else(|| app.version.to_string());
+        let manifest = app.manifest.clone().or_else(|| {
+            catalog
+                .apps
+                .iter()
+                .find(|manifest| manifest.id == app.id)
+                .cloned()
+        });
+        let name = manifest
+            .as_ref()
+            .map(|manifest| manifest.name.clone())
+            .unwrap_or_else(|| app.id.clone());
+        let latest_version = catalog
+            .apps
+            .iter()
+            .find(|manifest| manifest.id == app.id)
+            .map(|manifest| manifest.version.clone());
+        let update_available = latest_version
+            .as_ref()
+            .map(|latest| {
+                infernal_hub::update_available(&app.version.to_string(), latest).unwrap_or(false)
+            })
+            .unwrap_or(false);
+        let folder = app
+            .path
+            .parent()
+            .map(|path| path.to_string_lossy().to_string())
+            .unwrap_or_default();
+        let installed_at = app
+            .path
+            .parent()
+            .and_then(|dir| infernal_hub::read_record(dir).ok().flatten())
+            .and_then(|record| record.installed_at.parse::<i64>().ok())
+            .map(util::iso_from_seconds);
+        installed.push(InstalledInfo {
+            id: app.id.clone(),
+            name,
+            version: app.version.to_string(),
+            active_version: active,
+            versions,
+            path: app.path.to_string_lossy().to_string(),
+            folder,
+            installed_at,
+            latest_version,
+            update_available,
+            running: running.contains(&app.id),
+            manifest,
+        });
+    }
+    installed.sort_by_key(|a| a.name.to_lowercase());
+
+    let sources = settings
+        .sources
+        .iter()
+        .map(|source| SourceInfo {
+            id: source.id.clone(),
+            name: source.name.clone(),
+            url: source.url.clone(),
+            channel: source.channel.clone(),
+            enabled: source.enabled,
+            priority: source.priority,
+            error: errors
+                .iter()
+                .find(|error| error.source_id == source.id)
+                .map(|error| error.message.clone()),
+        })
+        .collect::<Vec<_>>();
+
+    let notifications = {
+        let mut notifications = state.notifications.lock().unwrap().clone();
+        notifications.sort_by_key(|a| std::cmp::Reverse(a.created_at));
+        notifications
+    };
+    let unread = notifications.iter().filter(|item| !item.read).count();
+
+    let jobs = {
+        let mut jobs = state.jobs.lock().unwrap();
+        let cutoff = util::now_ms().saturating_sub(10 * 60 * 1000);
+        jobs.retain(|_, job| {
+            !job.info.done
+                || job
+                    .info
+                    .finished_at
+                    .map(|finished| finished > cutoff)
+                    .unwrap_or(true)
+        });
+        let mut jobs = jobs
+            .values()
+            .map(|job| job.info.clone())
+            .collect::<Vec<_>>();
+        jobs.sort_by_key(|a| std::cmp::Reverse(a.started_at));
+        jobs
+    };
+
+    let artcraft = crate::artcraft::ensure(app, false);
+
+    Ok(Snapshot {
+        launcher_version: app.package_info().version.to_string(),
+        platform: infernal_hub::current_platform().to_string(),
+        catalog,
+        installed,
+        settings,
+        sources,
+        notifications,
+        unread,
+        checked_at,
+        offline,
+        source_errors: errors,
+        jobs,
+        running,
+        artcraft,
+        data_dir: state.paths.data.to_string_lossy().to_string(),
+        logs_dir: state.paths.logs.to_string_lossy().to_string(),
+    })
+}
+
+pub fn emit_snapshot(app: &AppHandle) {
+    if let Ok(snapshot) = build_snapshot(app) {
+        let _ = app.emit("snapshot://changed", snapshot);
+    }
+}
+
+pub fn update_job(app: &AppHandle, job_id: &str, update: impl FnOnce(&mut JobInfo)) {
+    let state = app.state::<AppState>();
+    let info = {
+        let mut jobs = state.jobs.lock().unwrap();
+        let Some(job) = jobs.get_mut(job_id) else {
+            return;
+        };
+        update(&mut job.info);
+        job.info.clone()
+    };
+    let _ = app.emit("job://updated", info);
+}

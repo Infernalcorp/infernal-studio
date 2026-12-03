@@ -1,15 +1,49 @@
-# Catálogo y releases
+# Catálogo y publicación de apps
+
+El catálogo es la única fuente de verdad para descubrir versiones, descargas y
+metadatos. El launcher no contiene ninguna app de ejemplo: `catalog.json` nace
+vacío y cada proyecto publica su propia entrada.
 
 ## Contrato
 
 `catalog/catalog.json` cumple `infernal-protocol`:
 
-- `schema: 1`
-- `apps[]`: manifiesto por app
-- `logo_ascii`: obligatorio, máximo 8 KiB
-- `entrypoint`: relativo, sin `..`, debe terminar en `.exe`
-- `platforms["windows-x86_64"]`: URL HTTPS, `sha256` de 64 hex y tamaño > 0
-- `version` y `min_launcher`: SemVer
+```json
+{
+  "schema": 1,
+  "generated_at": "2026-01-01T00:00:00Z",
+  "apps": []
+}
+```
+
+Cada app dentro de `apps[]` es un `AppManifest`:
+
+| Campo | Regla |
+| --- | --- |
+| `schema` | `1` |
+| `id` | minúsculas, números y guiones; único |
+| `name` | nombre visible |
+| `version` | SemVer |
+| `channel` | `stable` por defecto |
+| `min_launcher` | SemVer mínimo del launcher |
+| `description` | texto breve |
+| `subtitle` | opcional |
+| `repo` | URL HTTPS del repositorio |
+| `logo_ascii` | arte ASCII obligatorio, máximo 8 KiB |
+| `entrypoint` | relativo, sin `..`, termina en `.exe` |
+| `platforms` | mapa por plataforma |
+| `published_at` | ISO-8601 |
+| `changelog` | opcional, texto plano |
+
+Cada plataforma contiene:
+
+```json
+"windows-x86_64": {
+  "url": "https://github.com/usuario/app/releases/download/v1.0.0/app-1.0.0-windows-x64.zip",
+  "sha256": "<64 caracteres hexadecimales>",
+  "size": 12345678
+}
+```
 
 Validación local:
 
@@ -17,23 +51,68 @@ Validación local:
 cargo run -p infernal-cli -- catalog check catalog/catalog.json
 ```
 
-## Publicación de una app
+## Publicar una app
 
-1. Etiquetar `ascii-video-vX.Y.Z`.
-2. CI compila el bundle y el ZIP portable.
-3. Se publica el asset en GitHub Releases.
-4. Se calcula el SHA-256 del ZIP.
-5. Se actualiza `catalog/catalog.json` con versión, URL, hash y changelog.
-6. El launcher descarga el catálogo y compara `remote > installed`.
+1. Compila tu app y crea un ZIP portable cuyo `entrypoint` esté en la raíz.
+2. Publica el ZIP como asset de una release de GitHub.
+3. Añade la entrada al catálogo. La CLI calcula SHA-256 y tamaño del ZIP local:
 
-## Instalación
+```powershell
+cargo run -p infernal-cli -- catalog add `
+  --catalog catalog/catalog.json `
+  --id mi-app `
+  --name "Mi App" `
+  --version 1.0.0 `
+  --description "Descripción breve de la app." `
+  --subtitle "Herramienta de ejemplo" `
+  --repo "https://github.com/usuario/mi-app" `
+  --entrypoint "MiApp.exe" `
+  --zip "dist/mi-app-1.0.0-windows-x64.zip" `
+  --url "https://github.com/usuario/mi-app/releases/download/v1.0.0/mi-app-1.0.0-windows-x64.zip" `
+  --logo-file "assets/logos/mi-app.txt" `
+  --changelog "Primera versión pública."
+```
 
-`infernal-hub` descarga el asset, verifica SHA-256, extrae de forma segura
-(`enclosed_name`, sin `..`), valida el entrypoint y publica la versión de forma
-atómica.
+`catalog add` crea el catálogo si no existe, reemplaza la entrada si el `id` ya
+está presente y valida el manifiesto antes de escribir.
 
-## Rollback
+### Logo ASCII
 
-Cada versión vive en su propia carpeta. Para volver a una versión anterior se
-puede lanzar su entrypoint o eliminar la versión actual; el launcher elegirá la
-siguiente versión instalada más alta.
+- Es obligatorio y forma parte de la identidad visual.
+- Usa `assets/logos/infernal.txt` como referencia de tamaño y estilo.
+- Evita caracteres de control y líneas de más de 96 columnas.
+- `assets/logos/README.md` describe el formato y las restricciones.
+
+## Fuentes
+
+El launcher acepta varias fuentes en **Ajustes → Fuentes**:
+
+- `url` debe ser `https://`.
+- `priority` decide qué manifiesto gana cuando dos fuentes publican el mismo
+  `id` (gana la prioridad más alta).
+- `enabled` permite pausar una fuente sin borrarla.
+- La comprobación usa `ETag`/`If-None-Match`; si no hay cambios se reutiliza la
+  caché.
+- Si todas las fuentes fallan, se sirve la última caché válida y la interfaz
+  indica `SIN CONEXIÓN · USANDO CACHÉ LOCAL`.
+
+La fuente por defecto se puede editar o eliminar; el catálogo embebido está
+vacío para no imponer apps de terceros.
+
+## Instalación, actualización y rollback
+
+- El ZIP se descarga a `downloads/` con progreso y cancelación.
+- Se verifica `sha256` y `size` antes de extraer.
+- La extracción es segura (`enclosed_name`, sin `..` ni rutas absolutas).
+- Cada versión se publica de forma atómica en `apps/<id>/<versión>/`.
+- `update_available` compara SemVer entre catálogo e instalación.
+- Se conservan las últimas `keep_versions` versiones; la activa nunca se borra.
+- El rollback cambia la versión activa sin descargar nada.
+
+## Auto-update del launcher
+
+El launcher consulta
+`https://api.github.com/repos/Infernalcorp/infernal-studio/releases/latest` y
+compara el `tag_name` con su versión. Si hay una release más nueva, abre la
+página de descarga. La firma y actualización silenciosa quedan para la fase de
+distribución.

@@ -1,28 +1,138 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use tauri::Manager;
+mod artcraft;
+mod catalog;
+mod commands;
+mod model;
+mod paths;
+mod state;
+mod util;
 
-/// Lanza la versión instalada más reciente de una app del hub.
-#[tauri::command]
-fn launch_app(id: String, app: tauri::AppHandle) -> Result<(), String> {
-    let root = app
-        .path()
-        .app_local_data_dir()
-        .map_err(|error| error.to_string())?
-        .join("apps");
-    let installed = infernal_hub::scan_installed(&root)
-        .map_err(|error| error.to_string())?
-        .into_iter()
-        .find(|app| app.id == id)
-        .ok_or_else(|| format!("{id} no está instalada en {}", root.display()))?;
-    infernal_hub::launch(&installed)
-        .map(|_| ())
-        .map_err(|error| error.to_string())
+use tauri::menu::MenuBuilder;
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Manager};
+
+use model::Settings;
+use paths::AppPaths;
+use state::AppState;
+
+fn show_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
+
+fn build_tray(app: &mut tauri::App) -> tauri::Result<()> {
+    let menu = MenuBuilder::new(app)
+        .text("show", "Abrir Infernal Studio")
+        .separator()
+        .text("refresh", "Comprobar catálogo")
+        .text("folder", "Abrir carpeta de apps")
+        .separator()
+        .text("quit", "Salir")
+        .build()?;
+
+    let mut builder = TrayIconBuilder::with_id("infernal-tray")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .tooltip("Infernal Studio")
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "show" => show_window(app),
+            "refresh" => {
+                let app = app.clone();
+                tauri::async_runtime::spawn_blocking(move || {
+                    let _ = catalog::refresh(&app, true);
+                });
+            }
+            "folder" => {
+                let _ = commands::open_launcher_folder(app.clone(), "apps".to_string());
+            }
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                show_window(tray.app_handle());
+            }
+        });
+
+    if let Some(icon) = app.default_window_icon().cloned() {
+        builder = builder.icon(icon);
+    }
+    builder.build(app)?;
+    Ok(())
 }
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![launch_app])
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show_window(app);
+        }))
+        .setup(|app| {
+            let paths = AppPaths::resolve(app.handle());
+            paths.ensure()?;
+            if !paths.settings_file().exists() {
+                let _ = state::save_settings(&paths, &Settings::default());
+            }
+            let state = AppState::new(paths);
+            state.paths.log("INFO", "launcher iniciado");
+            app.manage(state);
+            build_tray(app)?;
+            catalog::spawn_auto_checker(app.handle().clone());
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                let app = window.app_handle();
+                let close_to_tray = app.state::<AppState>().settings().close_to_tray;
+                if close_to_tray {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::snapshot,
+            commands::refresh_catalog,
+            commands::get_settings,
+            commands::save_settings,
+            commands::add_source,
+            commands::remove_source,
+            commands::toggle_source,
+            commands::test_source,
+            commands::install_app,
+            commands::update_app,
+            commands::update_all,
+            commands::cancel_job,
+            commands::rollback_app,
+            commands::uninstall_app,
+            commands::launch_app,
+            commands::close_app,
+            commands::open_app_folder,
+            commands::open_launcher_folder,
+            commands::open_url,
+            commands::mark_notifications_read,
+            commands::mark_all_notifications_read,
+            commands::clear_notifications,
+            commands::artcraft_detect,
+            commands::artcraft_launch,
+            commands::artcraft_open_app,
+            commands::artcraft_open_folder,
+            commands::artcraft_set_launcher_path,
+            commands::check_self_update,
+            commands::install_self_update,
+            commands::export_diagnostics,
+            commands::window_minimize,
+            commands::window_toggle_maximize,
+            commands::window_close,
+        ])
         .run(tauri::generate_context!())
         .expect("error al iniciar Infernal Studio");
 }

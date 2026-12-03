@@ -1,401 +1,156 @@
-use infernal_protocol::{AppManifest, Catalog};
+//! Punto de entrada de la interfaz de Infernal Studio.
+
+mod api;
+mod components;
+mod ctx;
+mod models;
+
 use leptos::*;
 
-const CATALOG_JSON: &str = include_str!("../../../catalog/catalog.json");
-const SIGIL: &str = include_str!("../../../assets/logos/infernal.txt");
-const INSTALLED: &[&str] = &["ascii-video", "photo-craft", "vector-craft"];
+use components::*;
+use ctx::Ctx;
+use models::Snapshot;
 
 fn main() {
     console_error_panic_hook::set_once();
     mount_to_body(App);
 }
 
-fn load_catalog() -> Catalog {
-    Catalog::from_json(CATALOG_JSON).unwrap_or_else(|_| Catalog {
-        schema: 1,
-        generated_at: String::new(),
-        apps: Vec::new(),
-    })
-}
-
-fn is_installed(id: &str) -> bool {
-    INSTALLED.contains(&id)
-}
-
-fn split_brand(name: &str) -> (String, String) {
-    if let Some(pos) = name.find("Craft") {
-        if pos > 0 {
-            return (name[..pos].to_string(), name[pos..].to_string());
-        }
-    }
-    (name.to_string(), String::new())
-}
-
 #[component]
 fn App() -> impl IntoView {
-    let catalog = load_catalog();
-    let all_apps = catalog.apps.clone();
-    let installed_apps: Vec<AppManifest> = all_apps
-        .iter()
-        .filter(|app| is_installed(&app.id))
-        .cloned()
-        .collect();
-    let available_apps: Vec<AppManifest> = all_apps
-        .iter()
-        .filter(|app| !is_installed(&app.id))
-        .cloned()
-        .collect();
+    let (snapshot, set_snapshot) = create_signal(None::<Snapshot>);
+    let (tab, set_tab) = create_signal("infernal".to_string());
+    let (panel, set_panel) = create_signal(String::new());
+    let (settings_section, set_settings_section) = create_signal("general".to_string());
+    let (detail_id, set_detail_id) = create_signal(String::new());
+    let (toast, set_toast) = create_signal(None::<ctx::Toast>);
+    let (confirm, set_confirm) = create_signal(None::<ctx::Confirm>);
+    let (refreshing, set_refreshing) = create_signal(false);
+    let (self_update, set_self_update) = create_signal(None::<models::SelfUpdateInfo>);
 
     let (query, set_query) = create_signal(String::new());
-    let (view_mode, set_view_mode) = create_signal("grid".to_string());
-    let (panel, set_panel) = create_signal(String::new());
-    let (detail_id, set_detail_id) = create_signal(String::new());
-    let (status, set_status) = create_signal(String::new());
-    let (tab, set_tab) = create_signal("apps".to_string());
+    let (filter, set_filter) = create_signal("all".to_string());
+    let (view, set_view) = create_signal("grid".to_string());
+    let (sort, set_sort) = create_signal("name".to_string());
 
-    let installed_for = installed_apps.clone();
-    let available_for = available_apps.clone();
-    let all_for_detail = all_apps.clone();
+    let ctx = Ctx {
+        snapshot,
+        set_snapshot,
+        tab,
+        set_tab,
+        panel,
+        set_panel,
+        settings_section,
+        set_settings_section,
+        detail_id,
+        set_detail_id,
+        toast,
+        set_toast,
+        confirm,
+        set_confirm,
+        refreshing,
+        set_refreshing,
+        self_update,
+        set_self_update,
+    };
+    provide_context(ctx);
 
-    let detail_app = create_memo(move |_| {
-        let id = detail_id.get();
-        all_for_detail.iter().find(|app| app.id == id).cloned()
+    let search_ref = create_node_ref::<leptos::html::Input>();
+
+    // Estado inicial y ajustes persistidos.
+    spawn_local(async move {
+        match api::snapshot().await {
+            Ok(snapshot) => {
+                set_view.set(snapshot.settings.view_mode.clone());
+                set_sort.set(snapshot.settings.sort.clone());
+                set_snapshot.set(Some(snapshot));
+            }
+            Err(error) => ctx.error(error),
+        }
     });
 
-    view! {
-        <div class="app-shell">
-            <header class="topbar" data-tauri-drag-region="true">
-                <div class="brand" data-tauri-drag-region="true">
-                    <pre class="sigil" aria-hidden="true">{SIGIL}</pre>
-                    <div class="brand-copy" data-tauri-drag-region="true">
-                        <div class="wordmark">"INFERNAL STUDIO"</div>
-                        <div class="suite">"CRAFT APP SUITE"</div>
-                    </div>
-                </div>
-                <div class="topbar-rule"></div>
-                <div class="topbar-actions">
-                    <button
-                        class="icon-button bell"
-                        title="Notificaciones"
-                        aria-label="Notificaciones"
-                        on:click=move |_| set_panel.set("notifications".into())
-                    >
-                        <span class="icon">"◔"</span>
-                        <span class="badge">"3"</span>
-                    </button>
-                    <button
-                        class="icon-button"
-                        title="Ajustes"
-                        aria-label="Ajustes"
-                        on:click=move |_| set_panel.set("settings".into())
-                    >"⚙"</button>
-                    <span class="window-sep"></span>
-                    <button
-                        class="window-button"
-                        title="Minimizar"
-                        aria-label="Minimizar"
-                        on:click=move |_| { let _ = js_sys::eval("window.infernalWindow && window.infernalWindow('minimize')"); }
-                    >"−"</button>
-                    <button
-                        class="window-button"
-                        title="Maximizar"
-                        aria-label="Maximizar"
-                        on:click=move |_| { let _ = js_sys::eval("window.infernalWindow && window.infernalWindow('maximize')"); }
-                    >"□"</button>
-                    <button
-                        class="window-button close"
-                        title="Cerrar"
-                        aria-label="Cerrar"
-                        on:click=move |_| { let _ = js_sys::eval("window.infernalWindow && window.infernalWindow('close')"); }
-                    >"×"</button>
-                </div>
-            </header>
+    // Eventos del backend.
+    api::on_event("snapshot://changed", move |payload| {
+        if let Ok(snapshot) = serde_wasm_bindgen::from_value::<Snapshot>(payload) {
+            set_snapshot.set(Some(snapshot));
+        }
+    });
 
-            <section class="filterbar">
-                <div class="filter-left">
-                    <div class="tabs" role="tablist" aria-label="Vistas">
-                        <button
-                            class=move || if tab.get() == "apps" { "tab active" } else { "tab" }
-                            role="tab"
-                            aria-selected=move || (tab.get() == "apps").to_string()
-                            on:click=move |_| set_tab.set("apps".into())
-                        >"APLICACIONES"</button>
-                        <button
-                            class=move || if tab.get() == "sources" { "tab active" } else { "tab" }
-                            role="tab"
-                            aria-selected=move || (tab.get() == "sources").to_string()
-                            on:click=move |_| set_tab.set("sources".into())
-                        >"FUENTES"</button>
-                    </div>
-                    <button
-                        class="icon-button refresh"
-                        title="Actualizar catálogo"
-                        aria-label="Actualizar catálogo"
-                        on:click=move |_| set_status.set("Catálogo comprobado · hace unos segundos".into())
-                    >"↻"</button>
-                </div>
-                <div class="filter-right">
-                    <span class="control-label">"ORDENAR"</span>
-                    <select class="select" aria-label="Ordenar aplicaciones">
-                        <option>"Nombre (A-Z)"</option>
-                        <option>"Versión"</option>
-                        <option>"Última actualización"</option>
-                    </select>
-                    <input
-                        class="search"
-                        type="search"
-                        placeholder="Buscar aplicaciones"
-                        aria-label="Buscar aplicaciones"
-                        prop:value=move || query.get()
-                        on:input=move |ev| set_query.set(event_target_value(&ev))
-                    />
-                    <div class="view-toggle" role="group" aria-label="Vista">
-                        <button
-                            class=move || if view_mode.get() == "grid" { "view-button active" } else { "view-button" }
-                            title="Cuadrícula"
-                            aria-label="Vista de cuadrícula"
-                            on:click=move |_| set_view_mode.set("grid".into())
-                        >"▦"</button>
-                        <button
-                            class=move || if view_mode.get() == "list" { "view-button active" } else { "view-button" }
-                            title="Lista"
-                            aria-label="Vista de lista"
-                            on:click=move |_| set_view_mode.set("list".into())
-                        >"☰"</button>
-                    </div>
-                </div>
-            </section>
+    api::on_event("job://updated", move |payload| {
+        if let Ok(job) = serde_wasm_bindgen::from_value::<models::JobInfo>(payload) {
+            set_snapshot.update(|current| {
+                if let Some(current) = current.as_mut() {
+                    if let Some(existing) = current.jobs.iter_mut().find(|item| item.id == job.id) {
+                        *existing = job.clone();
+                    } else {
+                        current.jobs.push(job.clone());
+                    }
+                }
+            });
+        }
+    });
 
-            <main class="content">
-                <Show when=move || tab.get() == "apps" fallback=move || view! { <SourcesPanel/> }>
-                    <section class="section">
-                        <div class="section-head">
-                            <span class="section-title">"APLICACIONES INSTALADAS"</span>
-                            <span class="section-count">{format!("{:02}", installed_apps.len())}</span>
-                        </div>
-                        <div class=move || format!("apps-grid installed {}", view_mode.get())>
-                            <For
-                                each={
-                                    let apps = installed_for.clone();
-                                    move || {
-                                        let q = query.get().to_lowercase();
-                                        apps.iter()
-                                            .filter(|app| q.is_empty() || app.name.to_lowercase().contains(&q))
-                                            .cloned()
-                                            .collect::<Vec<_>>()
-                                    }
-                                }
-                                key=|app| app.id.clone()
-                                children=move |app| {
-                                    card(app, true, set_status, set_detail_id, set_panel)
-                                }
-                            />
-                        </div>
-                    </section>
+    // Atajo de búsqueda: Ctrl/Cmd + K.
+    let _ = window_event_listener(leptos::ev::keydown, move |event: web_sys::KeyboardEvent| {
+        if (event.ctrl_key() || event.meta_key()) && event.key().eq_ignore_ascii_case("k") {
+            event.prevent_default();
+            if let Some(input) = search_ref.get() {
+                let _ = input.focus();
+            }
+        }
+    });
 
-                    <section class="section available-section">
-                        <div class="section-head">
-                            <span class="section-title">"NO INSTALADAS"</span>
-                            <span class="section-count">{format!("{:02}", available_apps.len())}</span>
-                        </div>
-                        <div class=move || format!("apps-grid available {}", view_mode.get())>
-                            <For
-                                each={
-                                    let apps = available_for.clone();
-                                    move || {
-                                        let q = query.get().to_lowercase();
-                                        apps.iter()
-                                            .filter(|app| q.is_empty() || app.name.to_lowercase().contains(&q))
-                                            .cloned()
-                                            .collect::<Vec<_>>()
-                                    }
-                                }
-                                key=|app| app.id.clone()
-                                children=move |app| {
-                                    card(app, false, set_status, set_detail_id, set_panel)
-                                }
-                            />
-                        </div>
-                    </section>
-                </Show>
-            </main>
-
-            <footer class="footer">
-                <span class="footer-status">"COMPROBADO HACE 5 MIN · CON INFERNAL API"</span>
-                <div class="socials" aria-label="Enlaces sociales">
-                    <a href="#" title="Web">"WEB"</a>
-                    <a href="#" title="GitHub">"GH"</a>
-                    <a href="#" title="Discord">"DC"</a>
-                    <a href="#" title="X">"X"</a>
-                    <a href="#" title="Instagram">"IG"</a>
-                    <a href="#" title="LinkedIn">"IN"</a>
-                    <a href="#" title="YouTube">"YT"</a>
-                    <a href="#" title="TikTok">"TT"</a>
-                </div>
-            </footer>
-
-            <Show when=move || !status.get().is_empty()>
-                <div class="toast" role="status">{move || status.get()}</div>
-            </Show>
-
-            <Show when=move || panel.get() == "notifications">
-                <div class="overlay" on:click=move |_| set_panel.set(String::new())>
-                    <div class="panel notifications" on:click=|ev| ev.stop_propagation()>
-                        <div class="panel-head">
-                            <span>"NOTIFICACIONES"</span>
-                            <button class="icon-button" on:click=move |_| set_panel.set(String::new())>"×"</button>
-                        </div>
-                        <div class="notification"><span class="dot"></span><div><b>"Catálogo actualizado"</b><p>"3 aplicaciones tienen novedades."</p></div></div>
-                        <div class="notification"><span class="dot"></span><div><b>"ASCII Video Studio"</b><p>"Nueva versión 0.1.0 disponible."</p></div></div>
-                        <div class="notification"><span class="dot"></span><div><b>"Infernal API"</b><p>"Conexión establecida hace 5 minutos."</p></div></div>
-                    </div>
-                </div>
-            </Show>
-
-            <Show when=move || panel.get() == "settings">
-                <div class="overlay" on:click=move |_| set_panel.set(String::new())>
-                    <div class="panel settings" on:click=|ev| ev.stop_propagation()>
-                        <div class="panel-head">
-                            <span>"AJUSTES"</span>
-                            <button class="icon-button" on:click=move |_| set_panel.set(String::new())>"×"</button>
-                        </div>
-                        <div class="setting-row"><span>"Tema"</span><span class="muted">"MONO / ALTO CONTRASTE"</span></div>
-                        <div class="setting-row"><span>"Fuente de catálogo"</span><span class="muted">"GITHUB PAGES"</span></div>
-                        <div class="setting-row"><span>"Canal"</span><span class="muted">"STABLE"</span></div>
-                        <div class="setting-row"><span>"Reducir movimiento"</span><span class="toggle">"OFF"</span></div>
-                        <div class="setting-row"><span>"Versión"</span><span class="muted">"0.1.0"</span></div>
-                    </div>
-                </div>
-            </Show>
-
-            <Show when=move || panel.get() == "detail">
-                <div class="overlay" on:click=move |_| set_panel.set(String::new())>
-                    <div class="panel detail" on:click=|ev| ev.stop_propagation()>
-                        {move || detail_app.get().map(|app| view! {
-                            <div class="panel-head">
-                                <span>{app.name.clone()}</span>
-                                <button class="icon-button" on:click=move |_| set_panel.set(String::new())>"×"</button>
-                            </div>
-                            <div class="detail-body">
-                                <pre class="detail-logo" aria-hidden="true">{app.logo_ascii.clone()}</pre>
-                                <div>
-                                    <div class="detail-version">{format!("V{}", app.version)}</div>
-                                    <p>{app.description.clone()}</p>
-                                    <a class="github" href=app.repo.clone() target="_blank" rel="noreferrer">"GITHUB ↗"</a>
-                                </div>
-                            </div>
-                        })}
-                    </div>
-                </div>
-            </Show>
-        </div>
-    }
-}
-
-fn card(
-    app: AppManifest,
-    installed: bool,
-    set_status: WriteSignal<String>,
-    set_detail: WriteSignal<String>,
-    set_panel: WriteSignal<String>,
-) -> impl IntoView {
-    let (head, tail) = split_brand(&app.name);
-    let id = app.id.clone();
-    let logo = app.logo_ascii.clone();
-    let version = app.version.clone();
-    let repo = app.repo.clone();
-    let subtitle = app.subtitle.clone();
-    let description = app.description.clone();
-    let entry = app.entrypoint.clone();
-    let open_status = if installed {
-        format!("Abriendo {}…", app.name)
-    } else {
-        format!("{} estará disponible próximamente.", app.name)
+    let loading = move || ctx.snapshot.get().is_none();
+    let reduce_motion = move || {
+        ctx.snapshot
+            .get()
+            .map(|snapshot| snapshot.settings.reduce_motion)
+            .unwrap_or(false)
     };
-    let detail_id = id.clone();
-    let open_id = id.clone();
 
     view! {
-        <article class=if installed { "app-card" } else { "app-card compact" }>
-            <div class="card-head">
-                <span class="version">{format!("V{}", version)}</span>
-                <a class="github" href=repo target="_blank" rel="noreferrer">"GITHUB ↗"</a>
-            </div>
-            <div class="card-main">
-                <div class="logo-tile">
-                    <pre aria-hidden="true">{logo}</pre>
-                </div>
-                <div class="card-copy">
-                    <div class="app-title">
-                        <span>{head}</span>
-                        <span class="brand-tail">{tail}</span>
-                        <span class="byline">"POR INFERNAL"</span>
-                    </div>
-                    <div class="subtitle">{subtitle}</div>
-                    <p class="description">{description}</p>
-                    <div class="updated">"Última actualización: 12 nov. 2026"</div>
-                </div>
-            </div>
-            <div class="card-actions">
-                <button
-                    class="primary"
-                    title=entry
-                    on:click={
-                        let msg = open_status.clone();
-                        let id = open_id.clone();
-                        move |_| {
-                            set_status.set(msg.clone());
-                            if installed {
-                                let script = format!(
-                                    "window.infernalLaunch && window.infernalLaunch('{}')",
-                                    id
-                                );
-                                let _ = js_sys::eval(&script);
-                            } else {
-                                set_panel.set("detail".into());
-                                set_detail.set(id.clone());
-                            }
-                        }
+        <div class="app-shell" class:reduce-motion=reduce_motion>
+            <Topbar/>
+            <SuiteBar/>
+            <Show
+                when=move || ctx.tab.get() == "infernal"
+                fallback=|| view! { <ArtCraftPanel/> }
+            >
+                <FilterBar
+                    query=query
+                    set_query=set_query
+                    filter=filter
+                    set_filter=set_filter
+                    view=view
+                    set_view=set_view
+                    sort=sort
+                    set_sort=set_sort
+                    search_ref=search_ref
+                />
+                <Show
+                    when=loading
+                    fallback=move || view! {
+                        <CatalogView query=query filter=filter view=view sort=sort/>
                     }
-                >{if installed { "ABRIR" } else { "DISPONIBLE PARA INSTALAR" }}</button>
-                <button class="square" title="Guardar" aria-label="Guardar">"⌑"</button>
-                <button
-                    class="square"
-                    title="Más opciones"
-                    aria-label="Más opciones"
-                    on:click=move |_| {
-                        set_detail.set(detail_id.clone());
-                        set_panel.set("detail".into());
-                    }
-                >"…"</button>
-            </div>
-        </article>
-    }
-}
+                >
+                    <Loading/>
+                </Show>
+            </Show>
 
-#[component]
-fn SourcesPanel() -> impl IntoView {
-    view! {
-        <section class="section sources">
-            <div class="section-head">
-                <span class="section-title">"FUENTES DEL CATÁLOGO"</span>
-                <span class="section-count">"01"</span>
-            </div>
-            <div class="source-card">
-                <div>
-                    <div class="source-name">"INFERNAL / STABLE"</div>
-                    <div class="source-url">"https://raw.githubusercontent.com/Infernalcorp/infernal-catalog/main/catalog.json"</div>
-                </div>
-                <span class="source-state">"ACTIVA"</span>
-            </div>
-            <div class="source-card">
-                <div>
-                    <div class="source-name">"GITHUB RELEASES"</div>
-                    <div class="source-url">"https://github.com/infernal-studio"</div>
-                </div>
-                <span class="source-state">"PÚBLICA"</span>
-            </div>
-            <p class="hint">"Las fuentes adicionales se configuran en la fase de hub."</p>
-        </section>
+            <Footer/>
+
+            <Show when=move || ctx.panel.get() == "detail">
+                <DetailPanel/>
+            </Show>
+            <Show when=move || ctx.panel.get() == "settings">
+                <SettingsPanel/>
+            </Show>
+            <Show when=move || ctx.panel.get() == "notifications">
+                <NotificationsPanel/>
+            </Show>
+
+            <ConfirmDialog/>
+            <ToastView/>
+        </div>
     }
 }
