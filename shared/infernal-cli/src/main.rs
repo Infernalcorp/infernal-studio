@@ -51,6 +51,9 @@ struct AddArgs {
     description: String,
     #[arg(long, default_value = "")]
     subtitle: String,
+    /// Clave de icono integrado (video, camera, image, audio, ...).
+    #[arg(long, default_value = "app")]
+    icon: String,
     #[arg(long)]
     repo: String,
     #[arg(long)]
@@ -165,7 +168,7 @@ fn add_app(args: AddArgs) -> Result<()> {
     } else {
         Catalog {
             schema: CATALOG_SCHEMA,
-            generated_at: unix_timestamp(),
+            generated_at: iso_timestamp(),
             apps: Vec::new(),
         }
     };
@@ -188,11 +191,12 @@ fn add_app(args: AddArgs) -> Result<()> {
         min_launcher: args.min_launcher.clone(),
         description: args.description.clone(),
         subtitle: args.subtitle.clone(),
+        icon: args.icon.clone(),
         repo: args.repo.clone(),
         logo_ascii,
         entrypoint: args.entrypoint.clone(),
         platforms,
-        published_at: unix_timestamp(),
+        published_at: iso_timestamp(),
         changelog: args.changelog.clone(),
     };
     manifest.validate()?;
@@ -203,7 +207,7 @@ fn add_app(args: AddArgs) -> Result<()> {
         catalog.apps.push(manifest);
     }
     catalog.apps.sort_by(|a, b| a.name.cmp(&b.name));
-    catalog.generated_at = unix_timestamp();
+    catalog.generated_at = iso_timestamp();
     catalog.validate()?;
 
     if let Some(parent) = args.catalog.parent() {
@@ -295,11 +299,46 @@ fn hub_command(command: HubCommand) -> Result<()> {
     }
 }
 
-fn unix_timestamp() -> String {
+fn iso_timestamp() -> String {
     use std::time::{SystemTime, UNIX_EPOCH};
     let seconds = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_secs())
+        .map(|duration| duration.as_secs() as i64)
         .unwrap_or(0);
-    format!("{seconds}")
+    iso_from_secs(seconds)
+}
+
+fn iso_from_secs(seconds: i64) -> String {
+    let days = seconds.div_euclid(86_400);
+    let secs_of_day = seconds.rem_euclid(86_400);
+    let (year, month, day) = civil_from_days(days);
+    let hour = secs_of_day / 3_600;
+    let minute = (secs_of_day % 3_600) / 60;
+    let second = secs_of_day % 60;
+    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")
+}
+
+fn civil_from_days(days: i64) -> (i64, u32, u32) {
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let year = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    (if month <= 2 { year + 1 } else { year }, month, day)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn formats_iso_timestamps() {
+        assert_eq!(iso_from_secs(0), "1970-01-01T00:00:00Z");
+        assert_eq!(iso_from_secs(1_700_000_000), "2023-11-14T22:13:20Z");
+        assert_eq!(iso_from_secs(1_767_000_000), "2025-12-29T09:20:00Z");
+    }
 }

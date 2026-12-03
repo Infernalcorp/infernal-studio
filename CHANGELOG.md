@@ -1,0 +1,71 @@
+# Changelog
+
+Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/);
+el proyecto usa SemVer.
+
+## [0.5.0] — 2026-12-03
+
+### Añadido
+
+- Iconos vectoriales por app: campo `icon` en el manifiesto y `--icon` en la CLI.
+- Onboarding de primer arranque en 3 pasos (catálogo, MIS APPS y ArtCraft).
+- CI: tests del launcher, clippy de la UI y auditoría de dependencias.
+- `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`, `THIRD_PARTY.md`,
+  plantillas de issues/PR y guía `docs/dev-e2e.md`.
+
+### Cambiado
+
+- El CLI escribe fechas ISO-8601 en el catálogo.
+- ASCII Video Studio muestra un icono de vídeo en el catálogo.
+
+## [0.4.0] — 2026-12-03
+
+### Añadido
+
+- Accesos directos en Escritorio y Menú Inicio al instalar una app; abren la
+  app a través del launcher (`--launch <id>`) y se eliminan al desinstalar.
+- Ajuste para activar/desactivar los accesos y botón `ACCESO DIRECTO`.
+- Arranque `--launch` con instancia única.
+- Campo opcional `icon` en el manifiesto; iconos vectoriales por app.
+- Primera app del catálogo: ASCII Video Studio 2.2.0.
+
+### Cambiado
+
+- CI: tests del launcher, clippy de la UI y auditoría de dependencias.
+- El CLI escribe fechas ISO-8601 en el catálogo.
+
+## [0.3.0] — 2026-12-03
+
+### Añadido
+
+- Pestaña **MIS APPS**: alta de `.exe`, `.bat` o `.cmd`, lanzamiento/cierre por
+  PID, carpeta y eliminación.
+- Logo e iconos vectoriales sólidos (rombo), sin arte ASCII en la interfaz.
+- Separación estricta: INFERNAL (apps propias), ARTCRAFT, MIS APPS.
+
+## [0.2.0] — 2026-12-03
+
+### Añadido
+
+- Pantallas de carga ASCII con fases y progreso.
+- Auto-actualización del launcher: descarga, verifica SHA-256 e instala en
+  silencio con `/S /UPDATE /R`.
+- Modal *Actualizar ahora / Recordar más tarde* y comprobación periódica.
+- Iconos Lucide embebidos y correcciones de solapamientos.
+
+### Corregido
+
+- Pantalla negra por `connect-src` sin `'self'`.
+- Detección de versiones `launcher-vX.Y.Z` y checksum por `digest` de GitHub.
+
+## [0.1.1] — 2026-12-03
+
+### Corregido
+
+- CSP de producción bloqueaba el WASM.
+- Fuente de catálogo por defecto tras desaparecer `infernal-catalog`.
+
+## [0.1.0] — 2026-12-03
+
+- Primera release del launcher: catálogo, instalación atómica, actualización,
+  rollback, desinstalación, ArtCraft de solo lectura.

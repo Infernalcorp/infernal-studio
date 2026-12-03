@@ -208,6 +208,7 @@ fn App() -> impl IntoView {
             <ActivityDock/>
             <LoadingOverlay/>
             <SelfUpdateModal/>
+            <Onboarding/>
             <ConfirmDialog/>
             <ToastView/>
         </div>

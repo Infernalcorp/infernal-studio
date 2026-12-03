@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated_at": "1796328742",
+  "generated_at": "2026-12-03T20:40:37Z",
   "apps": [
     {
       "schema": 1,
@@ -11,6 +11,7 @@
       "min_launcher": "0.4.0",
       "description": "Convierte video en arte ASCII animado con temas, presets y exportacion MP4.",
       "subtitle": "VIDEO A ASCII",
+      "icon": "video",
       "repo": "https://github.com/Infernalcorp/Ascii-studio",
       "logo_ascii": "    .---------.\n   /  .-----.. \\\n  |  / ASCII \\  |\n  |  \\ VIDEO /  |\n   \\  '-----'  /\n    '---------'\n",
       "entrypoint": "ASCII Video Studio.exe",
@@ -21,7 +22,7 @@
           "size": 104195568
         }
       },
-      "published_at": "1796328742",
+      "published_at": "2026-12-03T20:40:37Z",
       "changelog": "Primera version publica."
     }
   ]

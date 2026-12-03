@@ -20,7 +20,7 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Tests
-        run: cargo test -p infernal-protocol -p infernal-hub
+        run: cargo test -p infernal-launcher -p infernal-protocol -p infernal-hub
       - name: Catalog contract
         run: cargo run -p infernal-cli -- catalog check catalog/catalog.json
 
@@ -36,6 +36,8 @@ jobs:
           workspaces: launcher/ui
       - name: Launcher UI check
         run: cargo check --manifest-path launcher/ui/Cargo.toml --target wasm32-unknown-unknown
+      - name: Launcher UI clippy
+        run: cargo clippy --manifest-path launcher/ui/Cargo.toml --target wasm32-unknown-unknown -- -D warnings
       - name: Install Trunk
         run: cargo install trunk --locked
       - name: Build WASM bundle
@@ -50,3 +52,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Check Tauri shell
         run: cargo check -p infernal-launcher
+
+  audit:
+    runs-on: ubuntu-latest
+    # Se deja visible pero no bloqueante hasta triar los advisories iniciales.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: rustsec/audit-check@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}

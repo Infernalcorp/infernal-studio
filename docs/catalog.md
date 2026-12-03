@@ -41,6 +41,7 @@ Cada app dentro de `apps[]` es un `AppManifest`:
 | `min_launcher` | SemVer mínimo del launcher |
 | `description` | texto breve |
 | `subtitle` | opcional |
+| `icon` | opcional; clave de icono integrado (`video`, `camera`, `image`, `audio`, `vector`, `cad`, `code`, `terminal`) |
 | `repo` | URL HTTPS del repositorio |
 | `logo_ascii` | arte ASCII obligatorio, máximo 8 KiB |
 | `entrypoint` | relativo, sin `..`, termina en `.exe` |
@@ -78,6 +79,7 @@ cargo run -p infernal-cli -- catalog add `
   --version 1.0.0 `
   --description "Descripción breve de la app." `
   --subtitle "Herramienta de ejemplo" `
+  --icon "code" `
   --repo "https://github.com/usuario/mi-app" `
   --entrypoint "MiApp.exe" `
   --zip "dist/mi-app-1.0.0-windows-x64.zip" `

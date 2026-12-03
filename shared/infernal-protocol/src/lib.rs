@@ -31,6 +31,10 @@ pub struct AppManifest {
     pub description: String,
     #[serde(default)]
     pub subtitle: String,
+    /// Clave de icono integrado (`video`, `camera`, `image`, `audio`, ...).
+    /// Vacío usa el icono genérico del launcher.
+    #[serde(default)]
+    pub icon: String,
     pub repo: String,
     /// Logo en arte ASCII. Es obligatorio para mantener la identidad visual.
     pub logo_ascii: String,
@@ -65,6 +69,8 @@ pub enum ProtocolError {
     EmptyField(&'static str),
     #[error("logo ASCII inválido para {0}")]
     InvalidLogo(String),
+    #[error("icono inválido: {0}")]
+    InvalidIcon(String),
     #[error("entrypoint inválido: {0}")]
     InvalidEntrypoint(String),
     #[error("URL inválida: {0}")]
@@ -108,6 +114,14 @@ impl AppManifest {
         }
         self.version()?;
         self.min_launcher()?;
+        if !self.icon.is_empty()
+            && (self.icon.len() > 32
+                || !self.icon.chars().all(|character| {
+                    character.is_ascii_alphanumeric() || matches!(character, '-' | '_')
+                }))
+        {
+            return Err(ProtocolError::InvalidIcon(self.icon.clone()));
+        }
         if self.logo_ascii.trim().is_empty() || self.logo_ascii.len() > 8192 {
             return Err(ProtocolError::InvalidLogo(self.id.clone()));
         }
@@ -183,6 +197,7 @@ mod tests {
             min_launcher: "0.1.0".into(),
             description: "Aplicación de ejemplo".into(),
             subtitle: "Demo".into(),
+            icon: "video".into(),
             repo: "https://github.com/infernal/demo-app".into(),
             logo_ascii: "  /\\\n /  \\\n/____\\".into(),
             entrypoint: "demo-app.exe".into(),

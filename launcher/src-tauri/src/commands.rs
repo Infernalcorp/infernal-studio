@@ -1420,4 +1420,11 @@ mod tests {
         let args = vec!["infernal-launcher.exe".to_string()];
         assert_eq!(launch_arg_from(&args), None);
     }
+
+    #[test]
+    fn sanitizes_shortcut_names() {
+        assert_eq!(shortcut_name("ASCII Video Studio"), "ASCII Video Studio");
+        assert_eq!(shortcut_name("A/B:C*D?E"), "A-B-C-D-E");
+        assert_eq!(shortcut_name("   "), "Infernal Studio");
+    }
 }

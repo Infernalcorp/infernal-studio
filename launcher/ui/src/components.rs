@@ -8,6 +8,22 @@ use crate::ctx::{app_ctx, Confirm, ToastKind};
 use crate::icons::{BrandMark, Icon};
 use crate::models::*;
 
+/// Traduce la clave de icono del manifiesto a un icono vectorial integrado.
+fn app_icon(key: &str) -> &'static str {
+    match key {
+        "video" => "video",
+        "camera" => "camera",
+        "image" => "image",
+        "audio" | "music" => "music",
+        "vector" => "pen-tool",
+        "cad" => "ruler",
+        "code" => "code",
+        "terminal" => "terminal",
+        "sparkles" => "sparkles",
+        _ => "solid-diamond",
+    }
+}
+
 fn phase_label(phase: &str) -> &'static str {
     match phase {
         "queued" => "EN COLA",
@@ -365,6 +381,7 @@ pub fn AppCard(app: AppView) -> impl IntoView {
 
     let name = app.name.clone();
     let subtitle = app.subtitle.clone();
+    let icon = app_icon(&app.icon);
     let description = app.description.clone();
     let entrypoint = app.entrypoint.clone();
     let version = app.version.clone();
@@ -379,7 +396,7 @@ pub fn AppCard(app: AppView) -> impl IntoView {
             </div>
             <div class="card-main">
                 <div class="logo-tile">
-                    <span class="tile-icon"><Icon name="solid-diamond"/></span>
+                    <span class="tile-icon"><Icon name=icon/></span>
                 </div>
                 <div class="card-copy">
                     <div class="app-title">
@@ -1108,6 +1125,7 @@ fn DetailContent(app: AppView) -> impl IntoView {
     let ctx = app_ctx();
     let id = app.id.clone();
     let name = app.name.clone();
+    let icon = app_icon(&app.icon);
     let repo = app.repo.clone();
     let installed = app.installed;
     let update = app.update_available;
@@ -1311,7 +1329,7 @@ fn DetailContent(app: AppView) -> impl IntoView {
             ><Icon name="close"/></button>
         </div>
         <div class="detail-body">
-            <div class="detail-mark" aria-hidden="true"><Icon name="solid-diamond"/></div>
+            <div class="detail-mark" aria-hidden="true"><Icon name=icon/></div>
             <div class="detail-copy">
                 <div class="detail-version">{format!("CATÁLOGO v{latest_version}")}</div>
                 {subtitle_view}
@@ -1646,6 +1664,78 @@ pub fn NotificationsPanel() -> impl IntoView {
                 </Show>
             </div>
         </div>
+    }
+}
+
+#[component]
+pub fn Onboarding() -> impl IntoView {
+    let ctx = app_ctx();
+    let (step, set_step) = create_signal(0u8);
+    let show = move || {
+        ctx.snapshot
+            .get()
+            .map(|snapshot| !snapshot.settings.onboarded)
+            .unwrap_or(false)
+    };
+    let finish = move |_| {
+        update_setting(ctx, |settings| settings.onboarded = true);
+    };
+
+    view! {
+        <Show when=show>
+            {move || {
+                let current = step.get();
+                let last = current >= 2;
+                let (kicker, title, body, next) = match current {
+                    0 => (
+                        "01 · BIENVENIDO",
+                        "INFERNAL STUDIO",
+                        "Un solo lugar para tus apps: el catálogo de Infernal Studio, ArtCraft y tus ejecutables locales.",
+                        "SIGUIENTE",
+                    ),
+                    1 => (
+                        "02 · CATÁLOGO",
+                        "INSTALA Y ACTUALIZA",
+                        "Las apps de Infernal Studio aparecen aunque no estén instaladas. Se descargan verificadas con SHA-256 y se actualizan solas.",
+                        "SIGUIENTE",
+                    ),
+                    _ => (
+                        "03 · TU ECOSISTEMA",
+                        "MIS APPS Y ARTCRAFT",
+                        "Añade cualquier .exe en MIS APPS; ArtCraft se detecta sin modificarlo. Los accesos directos abren todo a través del launcher.",
+                        "EMPEZAR",
+                    ),
+                };
+                view! {
+                    <div class="overlay onboarding-overlay">
+                        <div class="onboarding">
+                            <div class="onboarding-kicker">{kicker}</div>
+                            <div class="onboarding-mark"><BrandMark size=64/></div>
+                            <h2>{title}</h2>
+                            <p>{body}</p>
+                            <div class="onboarding-steps" aria-hidden="true">
+                                <span class=if current == 0 { "onboarding-dot active" } else { "onboarding-dot" }></span>
+                                <span class=if current == 1 { "onboarding-dot active" } else { "onboarding-dot" }></span>
+                                <span class=if current == 2 { "onboarding-dot active" } else { "onboarding-dot" }></span>
+                            </div>
+                            <div class="onboarding-actions">
+                                <button class="button ghost" on:click=finish>"SALTAR"</button>
+                                <button
+                                    class="primary"
+                                    on:click=move |_| {
+                                        if last {
+                                            update_setting(ctx, |settings| settings.onboarded = true);
+                                        } else {
+                                            set_step.update(|value| *value += 1);
+                                        }
+                                    }
+                                >{next}</button>
+                            </div>
+                        </div>
+                    </div>
+                }
+            }}
+        </Show>
     }
 }
 

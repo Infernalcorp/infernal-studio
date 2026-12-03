@@ -17,6 +17,7 @@ launcher/
     src/api.rs        Puente tipado con `window.__TAURI__`
     src/ctx.rs        Señales y acciones compartidas
     src/components.rs Componentes visuales
+    src/icons.rs      Iconos Lucide embebidos (SVG monocromo)
 shared/
   infernal-protocol   Contrato de catálogo y manifiestos
   infernal-hub        Red, checksum, ZIP, instalación y desinstalación
@@ -49,8 +50,9 @@ assets/logos/         Logos ASCII (fuente)
 - La fusión es por `id`; gana la fuente de mayor prioridad.
 - Si todas las fuentes fallan, se usa la última caché válida y el snapshot se
   marca como `offline`.
-- El catálogo embebido está vacío por diseño: no se publica ninguna app de
-  ejemplo en el repositorio.
+- El catálogo embebido del repositorio es el respaldo offline.
+- Cada manifiesto puede declarar `icon` (clave de icono integrado). La interfaz
+  lo resuelve a un SVG local y cae al rombo genérico si la clave es desconocida.
 
 ## Instalación
 
@@ -61,7 +63,8 @@ Las apps viven en `%LOCALAPPDATA%\InfernalStudio\apps\<id>\<versión>\`:
 3. Se extrae en `.staging-<versión>-<pid>` con `enclosed_name`.
 4. Se valida el `entrypoint` y se publica con `rename` atómico.
 5. Se escribe `install.json` y se actualiza la versión activa.
-6. Las versiones antiguas se podan según `keep_versions`, nunca la activa.
+6. Se crean/refrescan los accesos directos de Escritorio y Menú Inicio.
+7. Las versiones antiguas se podan según `keep_versions`, nunca la activa.
 
 Un fallo no deja una versión a medias. Las instalaciones se serializan con un
 lock de escritura.
@@ -71,6 +74,22 @@ lock de escritura.
 - `update_available` compara SemVer entre catálogo e instalación.
 - Rollback cambia la versión activa sin borrar archivos.
 - Desinstalar elimina una versión concreta o la app completa.
+
+## Apps locales (MIS APPS)
+
+- Se persisten en `custom-apps.json` bajo la carpeta de datos.
+- El alta usa el diálogo nativo (`pick_executable`); se aceptan `.exe`, `.bat`
+  y `.cmd`.
+- El lanzamiento usa `CREATE_NO_WINDOW`, seguimiento de PID y cierre con
+  `taskkill`. No se mezclan con el catálogo ni con ArtCraft.
+
+## Accesos directos
+
+- Al instalar/actualizar se crean `.lnk` en el Escritorio y el Menú Inicio si
+  el ajuste `create_shortcuts` está activo.
+- El `.lnk` apunta al launcher con `--launch <id>`: la instancia única reenvía
+  el argumento y el launcher abre la app, ofreciendo actualizaciones.
+- Se eliminan al desinstalar; el icono se refresca al cambiar de versión.
 
 ## ArtCraft
 

@@ -491,7 +491,8 @@ pub fn read_record(dir: impl AsRef<Path>) -> Result<Option<InstallRecord>, HubEr
         return Ok(None);
     }
     let raw = fs::read(path)?;
-    Ok(Some(serde_json::from_slice(&raw)?))
+    let raw = raw.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(&raw);
+    Ok(Some(serde_json::from_slice(raw)?))
 }
 
 fn write_active(app_root: &Path, version: &Version) -> Result<(), HubError> {
@@ -627,6 +628,7 @@ mod tests {
             min_launcher: "0.1.0".into(),
             description: "demo".into(),
             subtitle: "demo".into(),
+            icon: String::new(),
             repo: "https://github.com/infernal-studio/demo-app".into(),
             logo_ascii: " /\\\n/__\\".into(),
             entrypoint: "demo.exe".into(),
@@ -653,6 +655,25 @@ mod tests {
     fn compares_versions() {
         assert!(update_available("0.1.0", "0.2.0").unwrap());
         assert!(!update_available("0.2.0", "0.2.0").unwrap());
+    }
+
+    #[test]
+    fn reads_record_with_bom() {
+        let root = std::env::temp_dir().join(format!("infernal-hub-bom-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let record = InstallRecord {
+            schema: 1,
+            manifest: manifest("0.1.0"),
+            platform: "windows-x86_64".to_string(),
+            installed_at: "0".to_string(),
+        };
+        let mut bytes = vec![0xEF, 0xBB, 0xBF];
+        bytes.extend(serde_json::to_vec(&record).unwrap());
+        fs::write(root.join("install.json"), bytes).unwrap();
+        let parsed = read_record(&root).unwrap().unwrap();
+        assert_eq!(parsed.manifest.id, "demo-app");
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

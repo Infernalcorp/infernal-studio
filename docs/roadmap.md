@@ -47,8 +47,34 @@
 
 - [x] `bundle.active` y destino NSIS configurados.
 - [x] CI de formato, clippy, tests, contrato de catálogo, WASM y shell Tauri.
-- [ ] Firma de código del instalador y del launcher.
-- [ ] Publicación automática de releases con GitHub Actions.
-- [ ] Actualización silenciosa firmada (Tauri updater).
+- [ ] Firma de código del instalador y del launcher (Azure Trusted Signing / Certum).
+- [x] Publicación automática de releases con GitHub Actions.
+- [x] Actualización silenciosa con verificación SHA-256.
 - [ ] Instalador MSI además de NSIS.
-- [ ] Primeras apps propias publicadas en el catálogo.
+- [x] Primeras apps propias publicadas en el catálogo (ASCII Video Studio 2.2.0).
+
+## Fase 6 — Ecosistema de apps
+
+- [x] Pestaña MIS APPS para ejecutables locales.
+- [x] Accesos directos en Escritorio y Menú Inicio que abren vía launcher.
+- [x] Catálogo público con la primera app.
+- [x] Release automática de la app (`ascii-vX.Y.Z`).
+
+## Fase 7 — Madurez y calidad
+
+- [x] Iconos vectoriales por app (`icon` en el manifiesto).
+- [x] Fechas ISO-8601 en el catálogo.
+- [x] CI con tests del launcher, clippy de UI y auditoría de dependencias.
+- [x] CONTRIBUTING, SECURITY, CHANGELOG y THIRD_PARTY.
+- [ ] Notificaciones nativas de Windows.
+- [ ] Onboarding de primer arranque.
+- [ ] Auditoría de accesibilidad (teclado, foco, contraste).
+- [ ] Script E2E automatizado.
+- [ ] Sustituir PyQt6 (GPL) por PySide6 (LGPL) o completar el port Rust.
+
+## Fase 8 — ASCII Video Studio nativo (Rust)
+
+- [ ] Motor completo en Rust (decode, segmentación, render, export MP4).
+- [ ] UI Tauri v2 + Leptos con identidad visual de Infernal Studio.
+- [ ] Paridad de features y atajos.
+- [ ] Release portable para el catálogo, firmada cuando haya presupuesto.

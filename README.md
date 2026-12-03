@@ -44,6 +44,10 @@ en sus propias pestañas, sin mezclarse.
 | --- | --- | --- |
 | ![Actualización](docs/assets/launcher-update.png) | ![Carga](docs/assets/launcher-loading.png) | ![Ajustes](docs/assets/launcher-settings.png) |
 
+| Onboarding |
+| --- |
+| ![Onboarding](docs/assets/launcher-onboarding.png) |
+
 ## Características
 
 - **Catálogo remoto** con múltiples fuentes, prioridad, ETag y caché offline.
@@ -120,6 +124,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test -p infernal-launcher -p infernal-protocol -p infernal-hub
 cargo run -p infernal-cli -- catalog check catalog/catalog.json
 cargo check --manifest-path launcher/ui/Cargo.toml --target wasm32-unknown-unknown
+cargo clippy --manifest-path launcher/ui/Cargo.toml --target wasm32-unknown-unknown -- -D warnings
 ```
 
 ## Publicar una app
@@ -176,6 +181,12 @@ installer/             Distribución y empaquetado
 
 - Tipografías: Space Grotesk y JetBrains Mono (SIL Open Font License).
 - Iconos: [Lucide](https://lucide.dev) (ISC), embebidos como SVG monocromo.
+
+## Contribuir
+
+Lee [CONTRIBUTING.md](CONTRIBUTING.md). Para vulnerabilidades usa
+[SECURITY.md](SECURITY.md). El historial está en [CHANGELOG.md](CHANGELOG.md) y
+las licencias de terceros en [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## Licencia
 

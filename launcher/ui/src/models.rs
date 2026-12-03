@@ -33,6 +33,7 @@ pub struct Settings {
     pub update_remind_at: Option<u64>,
     pub update_remind_version: Option<String>,
     pub create_shortcuts: bool,
+    pub onboarded: bool,
 }
 
 impl Default for Settings {
@@ -52,6 +53,7 @@ impl Default for Settings {
             update_remind_at: None,
             update_remind_version: None,
             create_shortcuts: true,
+            onboarded: false,
         }
     }
 }
@@ -222,6 +224,7 @@ pub struct AppView {
     pub id: String,
     pub name: String,
     pub subtitle: String,
+    pub icon: String,
     pub description: String,
     pub logo: String,
     pub repo: String,
@@ -271,6 +274,10 @@ impl AppView {
             subtitle: manifest
                 .as_ref()
                 .map(|manifest| manifest.subtitle.clone())
+                .unwrap_or_default(),
+            icon: manifest
+                .as_ref()
+                .map(|manifest| manifest.icon.clone())
                 .unwrap_or_default(),
             description: manifest
                 .as_ref()
