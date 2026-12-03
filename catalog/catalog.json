@@ -1,5 +1,28 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-02T00:00:00Z",
-  "apps": []
+  "generated_at": "1796328742",
+  "apps": [
+    {
+      "schema": 1,
+      "id": "ascii-video",
+      "name": "ASCII Video Studio",
+      "version": "2.2.0",
+      "channel": "stable",
+      "min_launcher": "0.4.0",
+      "description": "Convierte video en arte ASCII animado con temas, presets y exportacion MP4.",
+      "subtitle": "VIDEO A ASCII",
+      "repo": "https://github.com/Infernalcorp/Ascii-studio",
+      "logo_ascii": "    .---------.\n   /  .-----.. \\\n  |  / ASCII \\  |\n  |  \\ VIDEO /  |\n   \\  '-----'  /\n    '---------'\n",
+      "entrypoint": "ASCII Video Studio.exe",
+      "platforms": {
+        "windows-x86_64": {
+          "url": "https://github.com/Infernalcorp/Ascii-studio/releases/download/ascii-v2.2.0/ASCIIVideoStudio-2.2.0-windows-x64.zip",
+          "sha256": "36ef6efb3975b009ab232cbd3c899f665a9d7cb99c1b9e1f5db6e9490c308939",
+          "size": 104195568
+        }
+      },
+      "published_at": "1796328742",
+      "changelog": "Primera version publica."
+    }
+  ]
 }
