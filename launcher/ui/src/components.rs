@@ -4,6 +4,7 @@ use leptos::html;
 use leptos::*;
 
 use crate::ctx::{app_ctx, Confirm, ToastKind};
+use crate::icons::Icon;
 use crate::models::*;
 
 const SIGIL: &str = include_str!("../../../assets/logos/infernal.txt");
@@ -65,7 +66,7 @@ pub fn Topbar() -> impl IntoView {
                     aria-label="Notificaciones"
                     on:click=move |_| ctx.set_panel.set("notifications".to_string())
                 >
-                    <span class="icon">"◔"</span>
+                    <Icon name="bell"/>
                     <Show when=move || { unread() > 0 }>
                         <span class="badge">{move || unread().to_string()}</span>
                     </Show>
@@ -78,11 +79,11 @@ pub fn Topbar() -> impl IntoView {
                         ctx.set_settings_section.set("general".to_string());
                         ctx.set_panel.set("settings".to_string());
                     }
-                >"⚙"</button>
+                ><Icon name="settings"/></button>
                 <span class="window-sep"></span>
-                <button class="window-button" title="Minimizar" aria-label="Minimizar" on:click=move |_| ctx.minimize()>"−"</button>
-                <button class="window-button" title="Maximizar" aria-label="Maximizar" on:click=move |_| ctx.toggle_maximize()>"□"</button>
-                <button class="window-button close" title="Cerrar" aria-label="Cerrar" on:click=move |_| ctx.close_window()>"×"</button>
+                <button class="window-button" title="Minimizar" aria-label="Minimizar" on:click=move |_| ctx.minimize()><Icon name="minimize"/></button>
+                <button class="window-button" title="Maximizar" aria-label="Maximizar" on:click=move |_| ctx.toggle_maximize()><Icon name="maximize"/></button>
+                <button class="window-button close" title="Cerrar" aria-label="Cerrar" on:click=move |_| ctx.close_window()><Icon name="close"/></button>
             </div>
         </header>
     }
@@ -119,7 +120,7 @@ pub fn SuiteBar() -> impl IntoView {
                     aria-selected=move || (ctx.tab.get() == "infernal").to_string()
                     on:click=move |_| ctx.set_tab.set("infernal".to_string())
                 >
-                    <span class="suite-glyph">"◆"</span>
+                    <span class="suite-glyph"><Icon name="diamond"/></span>
                     "INFERNAL"
                     <span class="suite-count">{move || format!("{:02}", installed_count())}</span>
                 </button>
@@ -129,9 +130,9 @@ pub fn SuiteBar() -> impl IntoView {
                     aria-selected=move || (ctx.tab.get() == "artcraft").to_string()
                     on:click=move |_| ctx.set_tab.set("artcraft".to_string())
                 >
-                    <span class="suite-glyph">"◇"</span>
+                    <span class="suite-glyph"><Icon name="sparkles"/></span>
                     "ARTCRAFT"
-                    <span class="suite-count">"↗"</span>
+                    <span class="suite-count"><Icon name="external"/></span>
                 </button>
                 <span class="suite-indicator" class:right=move || ctx.tab.get() == "artcraft"></span>
             </div>
@@ -238,7 +239,7 @@ pub fn FilterBar(
                         title="Comprobar catálogo"
                         aria-label="Comprobar catálogo"
                         on:click=move |_| ctx.refresh_catalog(true)
-                    >"↻"</button>
+                    ><Icon name="refresh"/></button>
                     <span class="filter-count">{move || {
                         let (installed, updates, available) = counts();
                         format!("{installed:02} INST · {updates:02} UPD · {available:02} DISP")
@@ -278,7 +279,7 @@ pub fn FilterBar(
                                 set_view.set("grid".to_string());
                                 update_setting(ctx, |settings| settings.view_mode = "grid".to_string());
                             }
-                        >"▦"</button>
+                        ><Icon name="grid"/></button>
                         <button
                             class=move || if view.get() == "list" { "view-button active" } else { "view-button" }
                             title="Lista"
@@ -287,7 +288,7 @@ pub fn FilterBar(
                                 set_view.set("list".to_string());
                                 update_setting(ctx, |settings| settings.view_mode = "list".to_string());
                             }
-                        >"☰"</button>
+                        ><Icon name="list"/></button>
                     </div>
                 </div>
             </Show>
@@ -427,7 +428,7 @@ fn JobInline(job: JobInfo) -> impl IntoView {
                     title="Cancelar"
                     aria-label="Cancelar"
                     on:click=move |_| ctx.cancel_job(job_id.clone())
-                >"×"</button>
+                ><Icon name="close"/></button>
             </div>
         </div>
     }
@@ -466,7 +467,7 @@ fn CardActions(app: AppView) -> impl IntoView {
                 title="Abrir"
                 aria-label="Abrir"
                 on:click=move |_| ctx.launch(open_id.clone(), open_name.clone())
-            >"▷"</button>
+            ><Icon name="play"/></button>
         }
         .into_view()
     } else if installed {
@@ -496,7 +497,7 @@ fn CardActions(app: AppView) -> impl IntoView {
                 title="Abrir carpeta"
                 aria-label="Abrir carpeta"
                 on:click=move |_| ctx.open_folder(folder_id.clone())
-            >"◫"</button>
+            ><Icon name="folder"/></button>
         }
         .into_view()
     } else {
@@ -514,7 +515,7 @@ fn CardActions(app: AppView) -> impl IntoView {
                     ctx.set_detail_id.set(detail_id.clone());
                     ctx.set_panel.set("detail".to_string());
                 }
-            >"…"</button>
+            ><Icon name="more"/></button>
         }
         .into_view()
     };
@@ -527,7 +528,7 @@ fn CardActions(app: AppView) -> impl IntoView {
                 title="Repositorio"
                 aria-label="Repositorio"
                 on:click=move |_| ctx.open_url(url.clone())
-            >"↗"</button>
+            ><Icon name="external"/></button>
         }
         .into_view()
     } else {
@@ -647,7 +648,7 @@ pub fn CatalogView(
         <main class="content">
             <Show when=move || !empty_catalog() fallback=move || view! {
                 <section class="empty-state">
-                    <div class="empty-sigil" aria-hidden="true">"◇"</div>
+                    <div class="empty-sigil" aria-hidden="true"><Icon name="sparkles"/></div>
                     <h2>"NO HAY APLICACIONES TODAVÍA"</h2>
                     <p>
                         "El catálogo está vacío. Añade una fuente, o publica tu primera app desde su repositorio con "
@@ -784,7 +785,7 @@ pub fn ArtCraftPanel() -> impl IntoView {
                         </div>
                     }
                 >
-                    <div class="apps-grid cards">
+                    <div class="apps-grid cards ac-grid">
                         <For
                             each=move || artcraft.get().apps
                             key=|app| app.id.clone()
@@ -803,7 +804,7 @@ pub fn ArtCraftPanel() -> impl IntoView {
                                             <span class="version">{if version.is_empty() { "—".to_string() } else { format!("v{version}") }}</span>
                                         </div>
                                         <div class="card-main">
-                                            <div class="logo-tile ac-tile"><pre aria-hidden="true">"◇"</pre></div>
+                                            <div class="logo-tile ac-tile"><Icon name="sparkles"/></div>
                                             <div class="card-copy">
                                                 <div class="app-title"><span>{name.clone()}</span></div>
                                                 <p class="description mono-dim path-line">{path.clone()}</p>
@@ -1047,7 +1048,7 @@ fn DetailContent(app: AppView) -> impl IntoView {
                 class="icon-button"
                 aria-label="Cerrar"
                 on:click=move |_| ctx.set_panel.set(String::new())
-            >"×"</button>
+            ><Icon name="close"/></button>
         </div>
         <div class="detail-body">
             <pre class="detail-logo" aria-hidden="true">{logo}</pre>
@@ -1101,7 +1102,7 @@ pub fn SettingsPanel() -> impl IntoView {
             <div class="panel settings" on:click=|event| event.stop_propagation()>
                 <div class="panel-head">
                     <span>"AJUSTES"</span>
-                    <button class="icon-button" aria-label="Cerrar" on:click=move |_| ctx.set_panel.set(String::new())>"×"</button>
+                    <button class="icon-button" aria-label="Cerrar" on:click=move |_| ctx.set_panel.set(String::new())><Icon name="close"/></button>
                 </div>
                 <div class="settings-tabs">
                     <button class=move || if section.get() == "general" { "settings-tab active" } else { "settings-tab" } on:click=move |_| ctx.set_settings_section.set("general".to_string())>"GENERAL"</button>
@@ -1130,6 +1131,12 @@ pub fn SettingsPanel() -> impl IntoView {
                                 <option value="180">"3 HORAS"</option>
                                 <option value="360">"6 HORAS"</option>
                             </select>
+                        </div>
+                        <div class="setting-row">
+                            <div><b>"Buscar actualizaciones del launcher"</b><p>"Al arrancar y cada seis horas."</p></div>
+                            <button class=move || if settings().auto_check_updates { "toggle on" } else { "toggle" } on:click=move |_| update_setting(ctx, |settings| settings.auto_check_updates = !settings.auto_check_updates)>
+                                {move || if settings().auto_check_updates { "ON" } else { "OFF" }}
+                            </button>
                         </div>
                         <div class="setting-row">
                             <div><b>"Notificaciones internas"</b><p>"Avisos de instalación y actualizaciones."</p></div>
@@ -1217,13 +1224,21 @@ pub fn SettingsPanel() -> impl IntoView {
                                         <span class="mono-strong">{versions}</span>
                                     </div>
                                     {error_view}
-                                    {can_install.then(|| view! {
-                                        <button class="primary" on:click=move |_| ctx.install_self_update()>"ABRIR RELEASE"</button>
+                                    {can_install.then(|| {
+                                        let url = info.url.clone();
+                                        view! {
+                                            <div class="update-actions">
+                                                <button class="primary" on:click=move |_| ctx.download_and_install_update()>"ACTUALIZAR AHORA"</button>
+                                                {url.map(|url| view! {
+                                                    <button class="button ghost" on:click=move |_| ctx.open_url(url.clone())>"VER RELEASE"</button>
+                                                })}
+                                            </div>
+                                        }
                                     })}
                                 </div>
                             }
                         })}
-                        <p class="hint">"La actualización del launcher se publica como release firmada. La app descarga el instalador desde GitHub."</p>
+                        <p class="hint">"La actualización descarga el instalador oficial, verifica su SHA-256 y se instala en silencio. El launcher se reabre al terminar."</p>
                     </div>
                 </Show>
             </div>
@@ -1328,7 +1343,7 @@ pub fn NotificationsPanel() -> impl IntoView {
             <div class="panel notifications" on:click=|event| event.stop_propagation()>
                 <div class="panel-head">
                     <span>"NOTIFICACIONES"</span>
-                    <button class="icon-button" aria-label="Cerrar" on:click=move |_| ctx.set_panel.set(String::new())>"×"</button>
+                    <button class="icon-button" aria-label="Cerrar" on:click=move |_| ctx.set_panel.set(String::new())><Icon name="close"/></button>
                 </div>
                 <div class="panel-tools">
                     <button class="button tiny" on:click=move |_| ctx.mark_all_read()>"MARCAR TODO"</button>
@@ -1412,16 +1427,16 @@ pub fn ToastView() -> impl IntoView {
     view! {
         <Show when=move || ctx.toast.get().is_some()>
             {move || ctx.toast.get().map(|toast| {
-                let class = match toast.kind {
-                    ToastKind::Ok => "toast ok",
-                    ToastKind::Error => "toast error",
-                    ToastKind::Info => "toast info",
+                let (class, mark) = match toast.kind {
+                    ToastKind::Ok => ("toast ok", "check"),
+                    ToastKind::Error => ("toast error", "alert"),
+                    ToastKind::Info => ("toast info", "info"),
                 };
                 view! {
                     <div class=class role="status">
-                        <span class="toast-mark">"■"</span>
+                        <span class="toast-mark"><Icon name=mark/></span>
                         <span class="toast-message">{toast.message}</span>
-                        <button class="toast-close" aria-label="Cerrar aviso" on:click=move |_| ctx.set_toast.set(None)>"×"</button>
+                        <button class="toast-close" aria-label="Cerrar aviso" on:click=move |_| ctx.set_toast.set(None)><Icon name="close"/></button>
                     </div>
                 }
             })}
@@ -1477,14 +1492,196 @@ pub fn Footer() -> impl IntoView {
     }
 }
 
+const ASCII_SPINNER: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+
+fn ascii_bar(percent: f64, width: usize) -> String {
+    let filled = ((percent.clamp(0.0, 100.0) / 100.0) * width as f64).round() as usize;
+    let filled = filled.min(width);
+    format!("[{}{}]", "█".repeat(filled), "░".repeat(width - filled))
+}
+
+fn spinner_signal() -> ReadSignal<usize> {
+    let (frame, set_frame) = create_signal(0usize);
+    let timer = gloo_timers::callback::Interval::new(90, move || {
+        set_frame.update(|value| *value = (*value + 1) % ASCII_SPINNER.len());
+    });
+    timer.forget();
+    frame
+}
+
 #[component]
 pub fn Loading() -> impl IntoView {
+    let frame = spinner_signal();
     view! {
         <main class="content">
-            <div class="loading">
-                <div class="loading-bar"></div>
-                <span>"CARGANDO ESTADO DEL LAUNCHER…"</span>
+            <div class="boot-inline">
+                <pre class="boot-sigil" aria-hidden="true">{SIGIL}</pre>
+                <div class="boot-spinner">{move || ASCII_SPINNER[frame.get() % ASCII_SPINNER.len()]}</div>
+                <span class="boot-title">"CARGANDO ESTADO DEL LAUNCHER"</span>
+                <span class="boot-detail">"Leyendo catálogo, apps instaladas y ajustes…"</span>
+                <pre class="boot-bar">{ascii_bar(0.0, 24)}</pre>
             </div>
         </main>
+    }
+}
+
+#[component]
+pub fn LoadingOverlay() -> impl IntoView {
+    let ctx = app_ctx();
+    let frame = spinner_signal();
+    view! {
+        <Show when=move || ctx.busy.get().is_some()>
+            {move || ctx.busy.get().map(|busy| {
+                let spinner = ASCII_SPINNER[frame.get() % ASCII_SPINNER.len()];
+                let percent = ctx
+                    .update_progress
+                    .get()
+                    .map(|progress| progress.percent)
+                    .or(busy.percent);
+                view! {
+                    <div class="boot-overlay" role="status" aria-live="polite">
+                        <div class="boot-panel">
+                            <div class="boot-scanline"></div>
+                            <pre class="boot-sigil" aria-hidden="true">{SIGIL}</pre>
+                            <div class="boot-spinner">{spinner}</div>
+                            <div class="boot-title">{busy.title}</div>
+                            <div class="boot-detail">{busy.detail}</div>
+                            <pre class="boot-bar">{ascii_bar(percent.unwrap_or(0.0), 28)}</pre>
+                            <div class="boot-percent">{percent.map(|value| format!("{value:>3.0}%")).unwrap_or_else(|| "--%".to_string())}</div>
+                            <div class="boot-foot">"NO CIERRES ESTA VENTANA · INFERNAL STUDIO"</div>
+                        </div>
+                    </div>
+                }
+            })}
+        </Show>
+    }
+}
+
+#[component]
+pub fn ActivityDock() -> impl IntoView {
+    let ctx = app_ctx();
+    let active = create_memo(move |_| {
+        ctx.snapshot
+            .get()
+            .as_ref()
+            .map(|snapshot| {
+                snapshot
+                    .jobs
+                    .iter()
+                    .filter(|job| !job.done)
+                    .cloned()
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default()
+    });
+
+    view! {
+        <Show when=move || !active.get().is_empty()>
+            <div class="activity-dock">
+                <div class="activity-head">
+                    <span class="activity-title"><Icon name="activity"/>" ACTIVIDAD"</span>
+                    <span class="activity-count">{move || format!("{:02}", active.get().len())}</span>
+                </div>
+                <For
+                    each=move || active.get()
+                    key=|job| job.id.clone()
+                    children=move |job| {
+                        let job_id = job.id.clone();
+                        let percent = job.percent;
+                        let phase = phase_label(&job.phase);
+                        let app_name = job.app_name.clone();
+                        view! {
+                            <div class="activity-row">
+                                <div class="activity-copy">
+                                    <span>{app_name}</span>
+                                    <span class="mono-dim">{format!("{phase} · {percent:.0}%")}</span>
+                                </div>
+                                <pre class="activity-bar">{ascii_bar(percent, 16)}</pre>
+                                <button
+                                    class="square small"
+                                    title="Cancelar"
+                                    aria-label="Cancelar"
+                                    on:click=move |_| ctx.cancel_job(job_id.clone())
+                                ><Icon name="close"/></button>
+                            </div>
+                        }
+                    }
+                />
+            </div>
+        </Show>
+    }
+}
+
+#[component]
+pub fn SelfUpdateModal() -> impl IntoView {
+    let ctx = app_ctx();
+    let info = create_memo(move |_| ctx.self_update.get());
+
+    let should_show = move || {
+        let Some(info) = info.get() else {
+            return false;
+        };
+        if !info.available {
+            return false;
+        }
+        let latest = info.latest.clone().unwrap_or_default();
+        let settings = ctx
+            .snapshot
+            .get()
+            .map(|snapshot| snapshot.settings)
+            .unwrap_or_default();
+        if settings.update_remind_version.as_deref() == Some(latest.as_str()) {
+            let now = js_sys::Date::now() as u64;
+            if let Some(at) = settings.update_remind_at {
+                if at > now {
+                    return false;
+                }
+            }
+        }
+        true
+    };
+
+    view! {
+        <Show when=should_show>
+            {move || info.get().map(|info| {
+                let latest = info.latest.clone().unwrap_or_default();
+                let later_version = latest.clone();
+                let notes = info.notes.clone().unwrap_or_default();
+                let notes_view = (!notes.is_empty()).then(|| view! {
+                    <pre class="update-notes">{notes}</pre>
+                });
+                let release_url = info.url.clone();
+                view! {
+                    <div class="overlay update-overlay" on:click=move |_| ctx.dismiss_update()>
+                        <div class="update-modal" on:click=|event| event.stop_propagation()>
+                            <div class="update-kicker">"ACTUALIZACIÓN DEL LAUNCHER"</div>
+                            <h2>"NUEVA VERSIÓN DISPONIBLE"</h2>
+                            <div class="update-versions">
+                                <span class="mono-dim">{format!("v{}", info.current)}</span>
+                                <span class="update-arrow">"→"</span>
+                                <span class="mono-strong">{format!("v{latest}")}</span>
+                            </div>
+                            {notes_view}
+                            <div class="update-actions">
+                                <button class="primary" on:click=move |_| ctx.download_and_install_update()>
+                                    <Icon name="download"/>" ACTUALIZAR AHORA"
+                                </button>
+                                <button class="button ghost" on:click=move |_| ctx.remind_update_later(later_version.clone())>
+                                    <Icon name="clock"/>" RECORDAR MÁS TARDE"
+                                </button>
+                                {release_url.map(|url| view! {
+                                    <button class="button ghost" on:click=move |_| ctx.open_url(url.clone())>
+                                        <Icon name="external"/>" VER RELEASE"
+                                    </button>
+                                })}
+                            </div>
+                            <p class="update-hint">
+                                "La actualización descarga el instalador oficial, verifica su SHA-256 y se instala en silencio. El launcher se reabre al terminar."
+                            </p>
+                        </div>
+                    </div>
+                }
+            })}
+        </Show>
     }
 }

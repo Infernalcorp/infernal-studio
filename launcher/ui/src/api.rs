@@ -223,8 +223,16 @@ pub async fn check_self_update() -> Result<SelfUpdateInfo, String> {
     call("check_self_update", JsValue::UNDEFINED).await
 }
 
-pub async fn install_self_update() -> Result<(), String> {
-    call("install_self_update", JsValue::UNDEFINED).await
+pub async fn download_self_update() -> Result<SelfUpdateInfo, String> {
+    call("download_self_update", JsValue::UNDEFINED).await
+}
+
+pub async fn install_self_update(path: String) -> Result<(), String> {
+    call(
+        "install_self_update",
+        object(vec![("path", JsValue::from_str(&path))]),
+    )
+    .await
 }
 
 pub async fn export_diagnostics() -> Result<String, String> {

@@ -1942,3 +1942,294 @@ a {
   }
 }
 
+
+/* ------------------------------------------------------- iconos (Lucide) */
+.ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+.ico svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+.suite-glyph .ico,
+.suite-count .ico {
+  width: 14px;
+  height: 14px;
+}
+.pill-button .ico {
+  width: 13px;
+  height: 13px;
+}
+
+/* ------------------------------------------------- pantallas de carga ASCII */
+.boot-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5, 5, 6, 0.92);
+  backdrop-filter: blur(2px);
+}
+.boot-panel {
+  position: relative;
+  width: min(560px, 88vw);
+  padding: 28px 30px 22px;
+  border: 1px solid var(--border-strong);
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 3px),
+    #070708;
+  box-shadow: 0 0 0 1px #000, 0 30px 80px rgba(0, 0, 0, 0.6);
+  text-align: center;
+  overflow: hidden;
+}
+.boot-scanline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.22);
+  animation: boot-scan 2.4s linear infinite;
+}
+@keyframes boot-scan {
+  0% { transform: translateY(0); opacity: 0.15; }
+  50% { opacity: 0.65; }
+  100% { transform: translateY(360px); opacity: 0.15; }
+}
+.boot-sigil {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 9px;
+  line-height: 1.05;
+  white-space: pre;
+}
+.boot-spinner {
+  margin-bottom: 12px;
+  color: var(--white);
+  font-family: var(--mono);
+  font-size: 22px;
+  line-height: 1;
+}
+.boot-title {
+  margin-bottom: 8px;
+  color: var(--white);
+  font-family: var(--mono);
+  font-size: 13px;
+  letter-spacing: 0.28em;
+}
+.boot-detail {
+  min-height: 28px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1.5;
+  letter-spacing: 0.06em;
+}
+.boot-bar {
+  margin: 16px 0 6px;
+  color: var(--white);
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+.boot-percent {
+  color: var(--white);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+}
+.boot-foot {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+  color: var(--dim);
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.18em;
+}
+.boot-inline {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12vh;
+  color: var(--dim);
+  font-family: var(--mono);
+}
+.boot-inline .boot-sigil { color: var(--muted); }
+.boot-inline .boot-title { font-size: 11px; }
+.boot-inline .boot-detail { font-size: 9px; }
+
+/* ------------------------------------------------------- dock de actividad */
+.activity-dock {
+  position: fixed;
+  right: 18px;
+  bottom: 46px;
+  z-index: 40;
+  width: 360px;
+  border: 1px solid var(--border-strong);
+  background: #070708;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+}
+.activity-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+}
+.activity-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--white);
+}
+.activity-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.activity-row:last-child { border-bottom: 0; }
+.activity-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: 10px;
+}
+.activity-copy span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.activity-bar {
+  margin: 0;
+  color: var(--white);
+  font-family: var(--mono);
+  font-size: 9px;
+}
+
+/* ---------------------------------------------------- modal de actualización */
+.update-overlay {
+  z-index: 70;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.update-modal {
+  width: min(600px, 90vw);
+  max-height: 90vh;
+  overflow: auto;
+  padding: 26px 28px 22px;
+  border: 1px solid var(--border-strong);
+  background: #070708;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.7);
+}
+.update-kicker {
+  color: var(--dim);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.24em;
+}
+.update-modal h2 {
+  margin: 10px 0 14px;
+  font-size: 22px;
+  letter-spacing: 0.14em;
+}
+.update-versions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+  font-family: var(--mono);
+  font-size: 13px;
+}
+.update-arrow { color: var(--dim); }
+.update-notes {
+  max-height: 180px;
+  overflow: auto;
+  margin: 0 0 18px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+.update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.update-hint {
+  margin: 16px 0 0;
+  color: var(--dim);
+  font-family: var(--mono);
+  font-size: 9px;
+  line-height: 1.6;
+  letter-spacing: 0.05em;
+}
+
+/* ------------------------------------------------- correcciones de solape */
+.topbar-actions { flex-shrink: 0; }
+.filter-right { flex-wrap: nowrap; }
+.control-label { white-space: nowrap; }
+.filter-count { white-space: nowrap; }
+.select { max-width: 170px; }
+.search { min-width: 0; }
+.suite-actions { flex-wrap: wrap; }
+.section-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.version { white-space: nowrap; }
+.app-title span { overflow: hidden; text-overflow: ellipsis; }
+.footer-status {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.footer-actions { flex-shrink: 0; }
+
+@media (max-width: 1100px) {
+  .filter-right .control-label { display: none; }
+  .activity-dock { width: 320px; }
+}
+@media (max-width: 860px) {
+  .filter-count { display: none; }
+  .update-actions { flex-direction: column; align-items: stretch; }
+}
+
+/* El grid de ArtCraft no debe mostrar celdas vacías con el fondo de separadores. */
+.apps-grid.cards.ac-grid {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 380px));
+  gap: 12px;
+  background: transparent;
+  border: 0;
+  overflow: visible;
+}
+.apps-grid.cards.ac-grid .app-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}

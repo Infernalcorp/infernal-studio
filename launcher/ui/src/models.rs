@@ -29,6 +29,9 @@ pub struct Settings {
     pub artcraft_launcher: Option<String>,
     pub close_to_tray: bool,
     pub notifications: bool,
+    pub auto_check_updates: bool,
+    pub update_remind_at: Option<u64>,
+    pub update_remind_version: Option<String>,
 }
 
 impl Default for Settings {
@@ -44,6 +47,9 @@ impl Default for Settings {
             artcraft_launcher: None,
             close_to_tray: true,
             notifications: true,
+            auto_check_updates: true,
+            update_remind_at: None,
+            update_remind_version: None,
         }
     }
 }
@@ -174,7 +180,28 @@ pub struct SelfUpdateInfo {
     #[serde(default)]
     pub notes: Option<String>,
     #[serde(default)]
+    pub asset_url: Option<String>,
+    #[serde(default)]
+    pub asset_name: Option<String>,
+    #[serde(default)]
+    pub asset_sha256: Option<String>,
+    #[serde(default)]
+    pub asset_size: Option<u64>,
+    #[serde(default)]
+    pub asset_path: Option<String>,
+    #[serde(default)]
     pub error: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct SelfUpdateProgress {
+    pub phase: String,
+    #[serde(default)]
+    pub received: u64,
+    #[serde(default)]
+    pub total: u64,
+    #[serde(default)]
+    pub percent: f64,
 }
 
 #[derive(Clone, Debug, PartialEq)]

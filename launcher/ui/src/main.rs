@@ -3,6 +3,7 @@
 mod api;
 mod components;
 mod ctx;
+mod icons;
 mod models;
 
 use leptos::*;
@@ -27,6 +28,8 @@ fn App() -> impl IntoView {
     let (confirm, set_confirm) = create_signal(None::<ctx::Confirm>);
     let (refreshing, set_refreshing) = create_signal(false);
     let (self_update, set_self_update) = create_signal(None::<models::SelfUpdateInfo>);
+    let (update_progress, set_update_progress) = create_signal(None::<models::SelfUpdateProgress>);
+    let (busy, set_busy) = create_signal(None::<ctx::Busy>);
 
     let (query, set_query) = create_signal(String::new());
     let (filter, set_filter) = create_signal("all".to_string());
@@ -52,6 +55,10 @@ fn App() -> impl IntoView {
         set_refreshing,
         self_update,
         set_self_update,
+        update_progress,
+        set_update_progress,
+        busy,
+        set_busy,
     };
     provide_context(ctx);
 
@@ -59,8 +66,10 @@ fn App() -> impl IntoView {
 
     // Estado inicial, ajustes persistidos y primera comprobación.
     spawn_local(async move {
+        let mut auto_updates = true;
         match api::snapshot().await {
             Ok(snapshot) => {
+                auto_updates = snapshot.settings.auto_check_updates;
                 set_view.set(snapshot.settings.view_mode.clone());
                 set_sort.set(snapshot.settings.sort.clone());
                 set_snapshot.set(Some(snapshot));
@@ -72,6 +81,11 @@ fn App() -> impl IntoView {
         // volver a golpear la red si ya se comprobó hace poco.
         if let Ok(snapshot) = api::refresh_catalog(false).await {
             set_snapshot.set(Some(snapshot));
+        }
+        if auto_updates {
+            if let Ok(info) = api::check_self_update().await {
+                set_self_update.set(Some(info));
+            }
         }
     });
 
@@ -104,6 +118,26 @@ fn App() -> impl IntoView {
             });
         }
     });
+
+    api::on_event("selfupdate://progress", move |payload| {
+        if let Ok(progress) = serde_wasm_bindgen::from_value::<models::SelfUpdateProgress>(payload)
+        {
+            set_update_progress.set(Some(progress));
+        }
+    });
+
+    // Comprobación periódica del launcher (cada 6 horas) sin bloquear la UI.
+    let update_interval = gloo_timers::callback::Interval::new(6 * 60 * 60 * 1000, move || {
+        let enabled = ctx
+            .snapshot
+            .get_untracked()
+            .map(|snapshot| snapshot.settings.auto_check_updates)
+            .unwrap_or(false);
+        if enabled {
+            ctx.check_self_update_silent();
+        }
+    });
+    update_interval.forget();
 
     // Atajo de búsqueda: Ctrl/Cmd + K.
     let _ = window_event_listener(leptos::ev::keydown, move |event: web_sys::KeyboardEvent| {
@@ -164,6 +198,9 @@ fn App() -> impl IntoView {
                 <NotificationsPanel/>
             </Show>
 
+            <ActivityDock/>
+            <LoadingOverlay/>
+            <SelfUpdateModal/>
             <ConfirmDialog/>
             <ToastView/>
         </div>

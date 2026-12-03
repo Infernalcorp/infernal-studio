@@ -60,11 +60,17 @@ jobs:
           body: |
             ## Infernal Studio ${{ github.ref_name }}
 
-            Descarga el instalador **..._x64-setup.exe** y ejecútalo.
-            El instalador crea el acceso directo en el escritorio y en el menú de inicio
-            (instalación por usuario, sin administrador).
+            Descarga el instalador **..._x64-setup.exe** y ejecútalo. Se instala por
+            usuario, con acceso directo en el escritorio y en el menú de inicio.
 
-            Esta versión corrige el arranque en negro: el CSP ahora permite cargar el
-            módulo WASM del frontend. Verifica la descarga con `SHA256SUMS.txt`.
+            ### Novedades 0.2.0
+            - Pantallas de carga ASCII con fases reales (descarga, verificación, extracción).
+            - Auto-update del launcher: descarga, verifica SHA-256 e instala en silencio.
+            - Ventana de "Actualizar ahora / Recordar más tarde" con comprobación periódica.
+            - Iconos Lucide monocromos y correcciones de solapamientos en la interfaz.
+            - Sin ventanas de consola al detectar apps o comprobar procesos.
+            - Catálogo por defecto en el repositorio principal y migración automática.
+
+            Verifica la descarga con `SHA256SUMS.txt`.
           files: dist/*
           fail_on_unmatched_files: true

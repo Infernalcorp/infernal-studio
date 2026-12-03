@@ -40,6 +40,14 @@ pub enum Confirm {
     },
 }
 
+/// Operación larga que bloquea la interfaz con una pantalla de carga.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Busy {
+    pub title: String,
+    pub detail: String,
+    pub percent: Option<f64>,
+}
+
 #[derive(Clone, Copy)]
 pub struct Ctx {
     pub snapshot: ReadSignal<Option<Snapshot>>,
@@ -60,6 +68,10 @@ pub struct Ctx {
     pub set_refreshing: WriteSignal<bool>,
     pub self_update: ReadSignal<Option<SelfUpdateInfo>>,
     pub set_self_update: WriteSignal<Option<SelfUpdateInfo>>,
+    pub update_progress: ReadSignal<Option<SelfUpdateProgress>>,
+    pub set_update_progress: WriteSignal<Option<SelfUpdateProgress>>,
+    pub busy: ReadSignal<Option<Busy>>,
+    pub set_busy: WriteSignal<Option<Busy>>,
 }
 
 impl Ctx {
@@ -112,6 +124,40 @@ impl Ctx {
         }
         spawn_local(async move {
             match future.await {
+                Ok(value) => on_ok(value),
+                Err(error) => ctx.error(error),
+            }
+        });
+    }
+
+    pub fn begin_busy(&self, title: impl Into<String>, detail: impl Into<String>) {
+        self.set_update_progress.set(None);
+        self.set_busy.set(Some(Busy {
+            title: title.into(),
+            detail: detail.into(),
+            percent: None,
+        }));
+    }
+
+    pub fn end_busy(&self) {
+        self.set_busy.set(None);
+        self.set_update_progress.set(None);
+    }
+
+    /// Ejecuta una operación mostrando la pantalla de carga ASCII y la cierra
+    /// tanto si termina bien como si falla.
+    fn run_busy<T, F, G>(&self, title: &'static str, detail: &'static str, future: F, on_ok: G)
+    where
+        T: 'static,
+        F: Future<Output = Result<T, String>> + 'static,
+        G: FnOnce(T) + 'static,
+    {
+        let ctx = *self;
+        ctx.begin_busy(title, detail);
+        spawn_local(async move {
+            let result = future.await;
+            ctx.end_busy();
+            match result {
                 Ok(value) => on_ok(value),
                 Err(error) => ctx.error(error),
             }
@@ -299,8 +345,9 @@ impl Ctx {
 
     pub fn artcraft_refresh(&self) {
         let ctx = *self;
-        self.run(
-            Some("Detectando ArtCraft…".to_string()),
+        self.run_busy(
+            "DETECTANDO ARTCRAFT",
+            "Leyendo el registro y las carpetas de instalación. Solo lectura.",
             api::artcraft_detect(true),
             move |snapshot| {
                 let mut current = ctx.snapshot.get();
@@ -315,8 +362,9 @@ impl Ctx {
 
     pub fn artcraft_set_path(&self, path: Option<String>) {
         let ctx = *self;
-        self.run(
-            None,
+        self.run_busy(
+            "GUARDANDO RUTA DE ARTCRAFT",
+            "Validando el ejecutable indicado…",
             api::artcraft_set_launcher_path(path),
             move |snapshot| {
                 let mut current = ctx.snapshot.get();
@@ -331,16 +379,31 @@ impl Ctx {
 
     pub fn artcraft_launch(&self) {
         let ctx = *self;
-        self.run(None, api::artcraft_launch(), move |_| {
-            ctx.ok("Abriendo ArtCraft…");
-        });
+        self.run_busy(
+            "INICIANDO ARTCRAFT",
+            "Localizando el launcher y abriendo el proceso…",
+            api::artcraft_launch(),
+            move |_| {
+                ctx.ok("ArtCraft abierto.");
+                spawn_local(async move {
+                    if let Ok(snapshot) = api::snapshot().await {
+                        ctx.set_snapshot.set(Some(snapshot));
+                    }
+                });
+            },
+        );
     }
 
     pub fn artcraft_open_app(&self, id: String, name: String) {
         let ctx = *self;
-        self.run(None, api::artcraft_open_app(id), move |_| {
-            ctx.ok(format!("Abriendo {name}…"));
-        });
+        self.run_busy(
+            "ABRIENDO APP DE ARTCRAFT",
+            "Iniciando el ejecutable de la aplicación…",
+            api::artcraft_open_app(id),
+            move |_| {
+                ctx.ok(format!("{name} abierta."));
+            },
+        );
     }
 
     pub fn artcraft_open_folder(&self) {
@@ -350,35 +413,124 @@ impl Ctx {
         });
     }
 
-    pub fn check_self_update(&self) {
+    fn update_settings(&self, update: impl FnOnce(&mut Settings)) {
+        if let Some(snapshot) = self.snapshot.get_untracked() {
+            let mut settings = snapshot.settings;
+            update(&mut settings);
+            self.save_settings(settings);
+        }
+    }
+
+    /// Comprobación automática: no bloquea la interfaz; el modal decide si
+    /// mostrarse según "recordar más tarde".
+    pub fn check_self_update_silent(&self) {
         let ctx = *self;
-        self.run(None, api::check_self_update(), move |info| {
-            if let Some(error) = info.error.clone() {
-                ctx.error(error);
-            } else if info.available {
-                ctx.ok(format!(
-                    "Nueva versión {} disponible.",
-                    info.latest.clone().unwrap_or_default()
-                ));
-            } else {
-                ctx.ok("Ya tienes la última versión.");
+        spawn_local(async move {
+            if let Ok(info) = api::check_self_update().await {
+                ctx.set_self_update.set(Some(info));
             }
-            ctx.set_self_update.set(Some(info));
         });
     }
 
-    pub fn install_self_update(&self) {
+    pub fn check_self_update(&self) {
         let ctx = *self;
-        self.run(None, api::install_self_update(), move |_| {
-            ctx.info("Abriendo la página de la release…");
+        self.run_busy(
+            "BUSCANDO ACTUALIZACIONES",
+            "Consultando la última release del launcher en GitHub…",
+            api::check_self_update(),
+            move |info| {
+                if let Some(error) = info.error.clone() {
+                    ctx.error(error);
+                } else if info.available {
+                    ctx.ok(format!(
+                        "Nueva versión {} disponible.",
+                        info.latest.clone().unwrap_or_default()
+                    ));
+                } else {
+                    ctx.ok("Ya tienes la última versión.");
+                }
+                ctx.set_self_update.set(Some(info));
+            },
+        );
+    }
+
+    pub fn remind_update_later(&self, version: String) {
+        let now = js_sys::Date::now() as u64;
+        self.update_settings(move |settings| {
+            settings.update_remind_version = Some(version);
+            // 24 horas.
+            settings.update_remind_at = Some(now + 24 * 60 * 60 * 1000);
+        });
+        self.set_self_update.set(None);
+        self.info("Te recordaremos más tarde.");
+    }
+
+    pub fn dismiss_update(&self) {
+        self.set_self_update.set(None);
+    }
+
+    /// Descarga el instalador, verifica SHA-256 y lo ejecuta en silencio.
+    pub fn download_and_install_update(&self) {
+        let ctx = *self;
+        let Some(info) = ctx.self_update.get_untracked() else {
+            return;
+        };
+        if info.asset_url.is_none() {
+            if let Some(url) = info.url.clone() {
+                ctx.open_url(url);
+            } else {
+                ctx.error("La release no tiene un instalador disponible.");
+            }
+            return;
+        }
+        ctx.begin_busy(
+            "PREPARANDO ACTUALIZACIÓN",
+            "Descargando el instalador y verificando SHA-256…",
+        );
+        spawn_local(async move {
+            match api::download_self_update().await {
+                Ok(info) => {
+                    if let Some(error) = info.error.clone() {
+                        ctx.end_busy();
+                        ctx.error(error);
+                        if let Some(url) = info.url.clone() {
+                            ctx.open_url(url);
+                        }
+                        return;
+                    }
+                    let Some(path) = info.asset_path.clone() else {
+                        ctx.end_busy();
+                        ctx.error("La descarga no produjo un instalador.");
+                        return;
+                    };
+                    ctx.set_busy.set(Some(Busy {
+                        title: "INSTALANDO ACTUALIZACIÓN".to_string(),
+                        detail: "El launcher se cerrará y volverá a abrir al terminar.".to_string(),
+                        percent: Some(100.0),
+                    }));
+                    if let Err(error) = api::install_self_update(path).await {
+                        ctx.end_busy();
+                        ctx.error(error);
+                    }
+                }
+                Err(error) => {
+                    ctx.end_busy();
+                    ctx.error(error);
+                }
+            }
         });
     }
 
     pub fn export_diagnostics(&self) {
         let ctx = *self;
-        self.run(None, api::export_diagnostics(), move |path| {
-            ctx.ok(format!("Diagnóstico guardado en {path}"));
-        });
+        self.run_busy(
+            "EXPORTANDO DIAGNÓSTICO",
+            "Reuniendo ajustes, apps instaladas y las últimas líneas del registro…",
+            api::export_diagnostics(),
+            move |path| {
+                ctx.ok(format!("Diagnóstico guardado en {path}"));
+            },
+        );
     }
 
     pub fn minimize(&self) {

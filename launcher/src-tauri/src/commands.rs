@@ -7,9 +7,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use infernal_protocol::AppManifest;
+use infernal_protocol::{AppManifest, PlatformAsset};
 use serde_json::json;
-use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 use crate::model::{
     ArtCraftSnapshot, CatalogSource, JobInfo, Notification, SelfUpdateInfo, Settings, Snapshot,
@@ -419,105 +419,308 @@ pub fn artcraft_set_launcher_path(
     crate::artcraft::set_launcher_path(&app, path)
 }
 
+const SELF_UPDATE_REPO: &str = "Infernalcorp/infernal-studio";
+
+fn self_update_failure(current: String, error: String) -> SelfUpdateInfo {
+    SelfUpdateInfo {
+        current,
+        latest: None,
+        available: false,
+        url: None,
+        notes: None,
+        asset_url: None,
+        asset_name: None,
+        asset_sha256: None,
+        asset_size: None,
+        asset_path: None,
+        error: Some(error),
+    }
+}
+
+/// Consulta la última release del launcher y localiza el instalador y su
+/// checksum (el `digest` de GitHub, con `SHA256SUMS.txt` como respaldo).
+fn fetch_self_update(current: String) -> SelfUpdateInfo {
+    let client = match reqwest::blocking::Client::builder()
+        .user_agent(format!(
+            "InfernalStudio/{} (+https://infernal.studio)",
+            current
+        ))
+        .timeout(Duration::from_secs(20))
+        .build()
+    {
+        Ok(client) => client,
+        Err(error) => return self_update_failure(current, error.to_string()),
+    };
+    let response = client
+        .get(format!(
+            "https://api.github.com/repos/{SELF_UPDATE_REPO}/releases/latest"
+        ))
+        .send();
+    let response = match response {
+        Ok(response) => response,
+        Err(error) => return self_update_failure(current, error.to_string()),
+    };
+    if !response.status().is_success() {
+        return self_update_failure(current, format!("GitHub respondió {}", response.status()));
+    }
+    let value: serde_json::Value = match response.json() {
+        Ok(value) => value,
+        Err(error) => return self_update_failure(current, error.to_string()),
+    };
+    let raw_tag = value
+        .get("tag_name")
+        .and_then(|tag| tag.as_str())
+        .unwrap_or_default();
+    // Las releases usan `launcher-vX.Y.Z`; aceptamos también `vX.Y.Z`.
+    let tag = raw_tag
+        .trim_start_matches("launcher-v")
+        .trim_start_matches('v')
+        .to_string();
+    let available = semver::Version::parse(&current)
+        .ok()
+        .zip(semver::Version::parse(&tag).ok())
+        .map(|(current, latest)| latest > current)
+        .unwrap_or(false);
+
+    let assets = value.get("assets").and_then(|assets| assets.as_array());
+    let setup = assets.and_then(|assets| {
+        assets.iter().find_map(|asset| {
+            let name = asset
+                .get("name")
+                .and_then(|name| name.as_str())
+                .unwrap_or_default();
+            let url = asset
+                .get("browser_download_url")
+                .and_then(|url| url.as_str())?;
+            if name.ends_with("-setup.exe") {
+                Some((
+                    name.to_string(),
+                    url.to_string(),
+                    asset.get("size").and_then(|size| size.as_u64()),
+                    asset
+                        .get("digest")
+                        .and_then(|digest| digest.as_str())
+                        .map(str::to_string),
+                ))
+            } else {
+                None
+            }
+        })
+    });
+    let checksums_url = assets.and_then(|assets| {
+        assets.iter().find_map(|asset| {
+            let name = asset.get("name").and_then(|name| name.as_str())?;
+            if name.eq_ignore_ascii_case("SHA256SUMS.txt") {
+                asset
+                    .get("browser_download_url")
+                    .and_then(|url| url.as_str())
+                    .map(str::to_string)
+            } else {
+                None
+            }
+        })
+    });
+
+    // GitHub publica el SHA-256 del asset directamente en `digest`. Es más
+    // fiable que `SHA256SUMS.txt`, porque GitHub sustituye los espacios del
+    // nombre original (`Infernal Studio_…`) por puntos (`Infernal.Studio_…`).
+    let mut asset_sha256 = setup
+        .as_ref()
+        .and_then(|(_, _, _, digest)| digest.clone())
+        .map(|digest| digest.trim_start_matches("sha256:").to_string());
+
+    if asset_sha256.is_none() {
+        if let (Some((name, _, _, _)), Some(checksums_url)) = (setup.as_ref(), checksums_url) {
+            let text = client
+                .get(&checksums_url)
+                .send()
+                .and_then(|response| response.error_for_status())
+                .and_then(|response| response.text());
+            if let Ok(text) = text {
+                let normalize = |value: &str| {
+                    value
+                        .chars()
+                        .filter(|ch| ch.is_ascii_alphanumeric())
+                        .collect::<String>()
+                        .to_ascii_lowercase()
+                };
+                let wanted = normalize(name);
+                asset_sha256 = text.lines().find_map(|line| {
+                    let mut parts = line.split_whitespace();
+                    let hash = parts.next()?;
+                    let file = parts.next()?.trim_start_matches('*');
+                    (normalize(file) == wanted).then(|| hash.to_string())
+                });
+            }
+        }
+    }
+
+    let (asset_name, asset_url, asset_size) = match setup {
+        Some((name, url, size, _)) => (Some(name), Some(url), size),
+        None => (None, None, None),
+    };
+
+    SelfUpdateInfo {
+        current,
+        latest: Some(tag),
+        available,
+        url: value
+            .get("html_url")
+            .and_then(|url| url.as_str())
+            .map(str::to_string),
+        notes: value
+            .get("body")
+            .and_then(|body| body.as_str())
+            .map(str::to_string),
+        asset_url,
+        asset_name,
+        asset_sha256,
+        asset_size,
+        asset_path: None,
+        error: None,
+    }
+}
+
+fn safe_file_name(name: &str) -> String {
+    name.chars()
+        .map(|ch| {
+            if ch.is_ascii_alphanumeric() || matches!(ch, '.' | '-' | '_') {
+                ch
+            } else {
+                '_'
+            }
+        })
+        .collect()
+}
+
 #[tauri::command]
 pub async fn check_self_update(app: AppHandle) -> Result<SelfUpdateInfo, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let current = app.package_info().version.to_string();
-        let client = match reqwest::blocking::Client::builder()
-            .user_agent(format!(
-                "InfernalStudio/{} (+https://infernal.studio)",
-                current
-            ))
-            .timeout(Duration::from_secs(20))
-            .build()
-        {
-            Ok(client) => client,
-            Err(error) => {
-                return SelfUpdateInfo {
-                    current,
-                    latest: None,
-                    available: false,
-                    url: None,
-                    notes: None,
-                    error: Some(error.to_string()),
-                }
-            }
-        };
-        let response = client
-            .get("https://api.github.com/repos/Infernalcorp/infernal-studio/releases/latest")
-            .send();
-        let response = match response {
-            Ok(response) => response,
-            Err(error) => {
-                return SelfUpdateInfo {
-                    current,
-                    latest: None,
-                    available: false,
-                    url: None,
-                    notes: None,
-                    error: Some(error.to_string()),
-                }
-            }
-        };
-        if !response.status().is_success() {
-            return SelfUpdateInfo {
-                current,
-                latest: None,
-                available: false,
-                url: None,
-                notes: None,
-                error: Some(format!("GitHub respondió {}", response.status())),
-            };
-        }
-        let value: serde_json::Value = match response.json() {
-            Ok(value) => value,
-            Err(error) => {
-                return SelfUpdateInfo {
-                    current,
-                    latest: None,
-                    available: false,
-                    url: None,
-                    notes: None,
-                    error: Some(error.to_string()),
-                }
-            }
-        };
-        let tag = value
-            .get("tag_name")
-            .and_then(|tag| tag.as_str())
-            .unwrap_or_default()
-            .trim_start_matches('v')
-            .to_string();
-        let available = semver::Version::parse(&current)
-            .ok()
-            .zip(semver::Version::parse(&tag).ok())
-            .map(|(current, latest)| latest > current)
-            .unwrap_or(false);
-        SelfUpdateInfo {
-            current,
-            latest: Some(tag),
-            available,
-            url: value
-                .get("html_url")
-                .and_then(|url| url.as_str())
-                .map(str::to_string),
-            notes: value
-                .get("body")
-                .and_then(|body| body.as_str())
-                .map(str::to_string),
-            error: None,
-        }
+        fetch_self_update(current)
     })
     .await
     .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
-pub fn install_self_update(app: AppHandle) -> Result<(), String> {
-    let _ = app;
-    crate::commands::open_url(
-        "https://github.com/Infernalcorp/infernal-studio/releases/latest".to_string(),
-    )
+pub async fn download_self_update(app: AppHandle) -> Result<SelfUpdateInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let current = app.package_info().version.to_string();
+        let mut info = fetch_self_update(current);
+        if !info.available {
+            return info;
+        }
+        let (Some(url), Some(name), Some(sha), Some(size)) = (
+            info.asset_url.clone(),
+            info.asset_name.clone(),
+            info.asset_sha256.clone(),
+            info.asset_size,
+        ) else {
+            info.error = Some(
+                "La release no incluye un instalador verificable (setup.exe + SHA256SUMS.txt)."
+                    .to_string(),
+            );
+            return info;
+        };
+        let asset = PlatformAsset {
+            url,
+            sha256: sha,
+            size,
+        };
+        let dest = app
+            .state::<AppState>()
+            .paths
+            .downloads
+            .join(safe_file_name(&name));
+        let progress_app = app.clone();
+        let result = infernal_hub::download_asset_with_progress(
+            &asset,
+            &dest,
+            None,
+            move |received, total| {
+                let percent = if total == 0 {
+                    0.0
+                } else {
+                    received as f64 / total as f64 * 100.0
+                };
+                let _ = progress_app.emit(
+                    "selfupdate://progress",
+                    json!({
+                        "phase": "download",
+                        "received": received,
+                        "total": total,
+                        "percent": percent,
+                    }),
+                );
+            },
+        );
+        match result {
+            Ok(()) => {
+                let _ = app.emit(
+                    "selfupdate://progress",
+                    json!({ "phase": "done", "percent": 100.0 }),
+                );
+                info.asset_path = Some(dest.to_string_lossy().to_string());
+                info
+            }
+            Err(error) => {
+                info.error = Some(format!("No se pudo descargar la actualización: {error}"));
+                info
+            }
+        }
+    })
+    .await
+    .map_err(|error| error.to_string())
+}
+
+/// Ejecuta el instalador ya descargado en modo silencioso, actualiza y
+/// reabre el launcher. El instalador de Tauri soporta `/S /UPDATE /R`.
+#[tauri::command]
+pub fn install_self_update(app: AppHandle, path: String) -> Result<(), String> {
+    let downloads = app.state::<AppState>().paths.downloads.clone();
+    let canonical = std::path::PathBuf::from(&path)
+        .canonicalize()
+        .map_err(|error| format!("Instalador no encontrado: {error}"))?;
+    let root = downloads
+        .canonicalize()
+        .map_err(|error| format!("Carpeta de descargas no disponible: {error}"))?;
+    if !canonical.starts_with(&root) {
+        return Err("El instalador no está en la carpeta de descargas.".to_string());
+    }
+    let is_exe = canonical
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .map(|extension| extension.eq_ignore_ascii_case("exe"))
+        .unwrap_or(false);
+    if !is_exe {
+        return Err("El archivo descargado no es un instalador válido.".to_string());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        std::process::Command::new(&canonical)
+            .args(["/S", "/UPDATE", "/R"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .map_err(|error| format!("No se pudo ejecutar el instalador: {error}"))?;
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        return Err("La actualización automática solo está disponible en Windows.".to_string());
+    }
+
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        std::thread::sleep(Duration::from_millis(900));
+        handle.exit(0);
+    });
+    Ok(())
 }
 
 #[tauri::command]

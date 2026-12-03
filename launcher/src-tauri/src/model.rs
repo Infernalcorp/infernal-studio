@@ -65,6 +65,9 @@ pub struct Settings {
     pub artcraft_launcher: Option<String>,
     pub close_to_tray: bool,
     pub notifications: bool,
+    pub auto_check_updates: bool,
+    pub update_remind_at: Option<u64>,
+    pub update_remind_version: Option<String>,
 }
 
 impl Default for Settings {
@@ -80,6 +83,9 @@ impl Default for Settings {
             artcraft_launcher: None,
             close_to_tray: true,
             notifications: true,
+            auto_check_updates: true,
+            update_remind_at: None,
+            update_remind_version: None,
         }
     }
 }
@@ -273,6 +279,16 @@ pub struct SelfUpdateInfo {
     pub url: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub asset_url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub asset_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub asset_sha256: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub asset_size: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub asset_path: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }

@@ -1,71 +1,79 @@
 # Infernal Studio
 
-Launcher monocromo para Windows que **descubre, instala, actualiza, desinstala
-y lanza** tus propias aplicaciones desde un catálogo remoto. Incluye una
-pestaña de integración de **solo lectura** con ArtCraft.
+<p align="center">
+  <img src="docs/assets/sigil.png" alt="Sigilo de Infernal Studio" width="140" />
+</p>
 
-Todo el código es Rust: backend Tauri + interfaz Leptos compilada a WebAssembly,
-con crates compartidos para el contrato del catálogo y el motor de instalación.
+<p align="center">
+  <a href="https://github.com/Infernalcorp/infernal-studio/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/Infernalcorp/infernal-studio?label=release&color=black&labelColor=white"></a>
+  <a href="https://github.com/Infernalcorp/infernal-studio/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Infernalcorp/infernal-studio/ci.yml?label=CI&color=black&labelColor=white"></a>
+  <img alt="Rust" src="https://img.shields.io/badge/rust-stable-black?labelColor=white">
+  <img alt="License" src="https://img.shields.io/badge/license-MIT-black?labelColor=white">
+</p>
 
-```text
-┌──────────────────────────────────────────────┐
-│ INFERNAL STUDIO · APP HUB                    │
-│ ◆ INFERNAL 04   ◇ ARTCRAFT                   │
-├──────────────────────────────────────────────┤
-│ [ TODAS ][ INSTALADAS ][ ACTUALIZABLES ]     │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐    │
-│  │  ◇ APP   │  │  ◇ APP   │  │  ◇ APP   │    │
-│  │ INSTALAR │  │ ACTUALIZAR│ │  ABRIR   │    │
-│  └──────────┘  └──────────┘  └──────────┘    │
-└──────────────────────────────────────────────┘
-```
+<p align="center">
+  <strong>Launcher monocromo para Windows que descubre, instala, actualiza y lanza tus aplicaciones.</strong><br>
+  Backend Tauri + interfaz Leptos (WebAssembly). Todo el código es Rust.
+</p>
 
-## Qué hace
+![Infernal Studio](docs/assets/launcher-home.png)
+
+## Qué es
+
+Infernal Studio es el punto de entrada de la suite: un único launcher que lee
+un catálogo remoto, instala cada app en su propia carpeta versionada y mantiene
+todo actualizado. La identidad visual es deliberadamente monocroma, con arte
+ASCII y una estética de terminal.
+
+Incluye una pestaña de integración de **solo lectura** con ArtCraft: detecta su
+instalación, abre su launcher y sus apps, y nunca modifica sus archivos,
+registro, firmas ni actualizador.
+
+## Capturas
+
+| Vista principal | ArtCraft | Actualización |
+| --- | --- | --- |
+| ![Catálogo](docs/assets/launcher-home.png) | ![ArtCraft](docs/assets/launcher-artcraft.png) | ![Actualización](docs/assets/launcher-update.png) |
+
+| Pantalla de carga | Ajustes |
+| --- | --- |
+| ![Carga](docs/assets/launcher-loading.png) | ![Ajustes](docs/assets/launcher-settings.png) |
+
+## Características
 
 - **Catálogo remoto** con múltiples fuentes, prioridad, ETag y caché offline.
 - **Instalación atómica y versionada** en
   `%LOCALAPPDATA%\InfernalStudio\apps\<id>\<versión>\`.
-- **Descarga verificada**: SHA-256 obligatorio, límites de tamaño y extracción
+- **Descarga verificada**: SHA-256 obligatorio, límite de tamaño y extracción
   ZIP segura (sin rutas absolutas ni `..`).
 - **Actualizaciones**: comparación SemVer, actualización individual o de todo,
   progreso en vivo y cancelación.
 - **Rollback** a cualquier versión instalada y **desinstalación** por versión.
-- **Lanzamiento** de la versión activa, cierre controlado y apertura de carpetas.
-- **Ajustes persistentes**: fuentes, intervalo de comprobación, versiones
-  conservadas, notificaciones, movimiento reducido y cierre a la bandeja.
-- **ArtCraft**: detección local por registro y sistema de archivos, apertura
-  externa de su launcher y de sus apps. Nunca modifica su instalación,
-  registro, firmas ni actualizador.
-- **Bandeja del sistema**, instancia única y auto-comprobación periódica.
-- **Auto-update del launcher** por GitHub Releases: comprueba la última release
-  y abre la página de descarga.
+- **Auto-update del launcher**: comprueba GitHub Releases, descarga el
+  instalador oficial, verifica su SHA-256 y se actualiza en silencio.
+- **Pantallas de carga ASCII** con fases reales (`DESCARGANDO`,
+  `VERIFICANDO`, `EXTRAYENDO`, `INSTALANDO`) y progreso.
+- **Iconos Lucide** embebidos como SVG monocromo, sin dependencias de red.
+- **Ajustes persistentes**: fuentes, intervalos, versiones conservadas,
+  notificaciones, movimiento reducido y cierre a la bandeja.
+- **Bandeja del sistema**, instancia única y comprobaciones periódicas.
 
-## Mapa del repositorio
+## Instalación
 
-```text
-launcher/
-  src-tauri/           Backend Tauri: estado, catálogo, hub, comandos, ArtCraft
-  ui/                  Interfaz Leptos (CSR → WASM) y sistema visual monocromo
-shared/
-  infernal-protocol    Contrato del catálogo y manifiestos (sin Tauri)
-  infernal-hub         Descarga, verificación, instalación y desinstalación
-  infernal-cli         CLI `infernal` para catálogo y hub
-catalog/catalog.json   Catálogo incrustado de respaldo (vacío)
-assets/logos/          Logos ASCII de ejemplo y guía
-docs/                  Arquitectura, catálogo, roadmap
-installer/             Distribución y empaquetado
-```
+1. Descarga el instalador desde
+   [Releases](https://github.com/Infernalcorp/infernal-studio/releases/latest).
+2. Ejecuta `Infernal.Studio_<versión>_x64-setup.exe`.
+3. El instalador crea el acceso directo en el escritorio y en el menú de inicio
+   (instalación por usuario, sin administrador).
 
-## Requisitos
-
-- Windows 10/11 x64 con WebView2.
-- Rust estable (`rust-toolchain.toml` fija `stable`; cada equipo elige MSVC o GNU).
-- [Trunk](https://trunkrs.dev/): `cargo install trunk --locked`.
-- Node.js solo si usas la CLI de Tauri (`npx @tauri-apps/cli@2`).
-- Para releases, MSVC Build Tools (recomendado). GNU/MinGW funciona con las
-  notas de abajo.
+La primera vez el catálogo está vacío: añade una fuente o publica tu primera
+app con `infernal-cli catalog add`.
 
 ## Desarrollo
+
+Requisitos: Windows 10/11 x64 con WebView2, Rust estable y
+[Trunk](https://trunkrs.dev/) (`cargo install trunk --locked`). Node.js solo
+para la CLI de Tauri.
 
 ```powershell
 # Backend + interfaz en caliente
@@ -99,7 +107,7 @@ $env:CARGO_TARGET_DIR = "$env:TEMP\opencode\infernal-target"
 ```powershell
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo test -p infernal-protocol -p infernal-hub
+cargo test -p infernal-launcher -p infernal-protocol -p infernal-hub
 cargo run -p infernal-cli -- catalog check catalog/catalog.json
 cargo check --manifest-path launcher/ui/Cargo.toml --target wasm32-unknown-unknown
 ```
@@ -126,18 +134,39 @@ cargo run -p infernal-cli -- catalog add `
 
 El launcher descubre la nueva entrada en la siguiente comprobación.
 
-## Empaquetado
+## Empaquetado y release
 
 ```powershell
 cd launcher
 npx --yes @tauri-apps/cli@2 build
 ```
 
-Genera el instalador NSIS en
-`launcher/src-tauri/target/release/bundle/nsis/`. Los artefactos firmados y la
-publicación automática se documentan en [installer/README.md](installer/README.md).
+El workflow `.github/workflows/release-launcher.yml` se dispara al empujar una
+etiqueta `launcher-vX.Y.Z`, compila el instalador NSIS, publica el
+`SHA256SUMS.txt` y crea la release. El auto-update del launcher consume esos
+mismos assets.
+
+## Estructura
+
+```text
+launcher/
+  src-tauri/           Backend Tauri: estado, catálogo, hub, comandos, ArtCraft
+  ui/                  Interfaz Leptos (CSR → WASM), iconos y sistema visual
+shared/
+  infernal-protocol    Contrato del catálogo y manifiestos (sin Tauri)
+  infernal-hub         Descarga, verificación, instalación y desinstalación
+  infernal-cli         CLI `infernal` para catálogo y hub
+catalog/catalog.json   Catálogo público e incrustado
+assets/logos/          Logos ASCII de ejemplo y guía
+docs/                  Arquitectura, catálogo, roadmap y capturas
+installer/             Distribución y empaquetado
+```
+
+## Créditos
+
+- Tipografías: Space Grotesk y JetBrains Mono (SIL Open Font License).
+- Iconos: [Lucide](https://lucide.dev) (ISC), embebidos como SVG monocromo.
 
 ## Licencia
 
-MIT para el código propio. JetBrains Mono, Space Grotesk e iconos conservan sus
-licencias.
+MIT para el código propio. Las tipografías e iconos conservan sus licencias.

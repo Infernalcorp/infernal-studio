@@ -33,6 +33,12 @@ pub fn ensure(app: &AppHandle, force: bool) -> ArtCraftSnapshot {
             }
         }
     }
+    #[cfg(debug_assertions)]
+    if let Ok(value) = std::env::var("INFERNAL_DEMO_DELAY_MS") {
+        if let Ok(ms) = value.parse::<u64>() {
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+        }
+    }
     let snapshot = detect(settings.artcraft_launcher.as_deref());
     *cache = Some(snapshot.clone());
     snapshot

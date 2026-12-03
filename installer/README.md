@@ -7,7 +7,7 @@ y permita desinstalarlo sin tocar las apps instaladas por el hub.
 
 ## Artefactos
 
-- `Infernal Studio_0.1.1_x64-setup.exe` — instalador NSIS generado por Tauri.
+- `Infernal Studio_0.2.0_x64-setup.exe` — instalador NSIS generado por Tauri.
 - `infernal-launcher.exe` — binario del launcher.
 - `mi-app-x.y.z-windows-x64.zip` — ZIP portable de cada app, publicado en su
   propio repositorio y referenciado por el catálogo.
@@ -24,7 +24,7 @@ npx --yes @tauri-apps/cli@2 build
 Salida:
 
 ```text
-launcher/src-tauri/target/release/bundle/nsis/Infernal Studio_0.1.1_x64-setup.exe
+launcher/src-tauri/target/release/bundle/nsis/Infernal Studio_0.2.0_x64-setup.exe
 ```
 
 Configuración relevante en `launcher/src-tauri/tauri.conf.json`:
@@ -56,8 +56,13 @@ etiqueta `launcher-vX.Y.Z`:
 
 El auto-checker del launcher detecta el `tag_name` y abre la release.
 
-Mientras no haya firma, la actualización del launcher se resuelve abriendo la
-página de la release; no se ejecuta ningún instalador automáticamente.
+El launcher consulta `releases/latest`, descarga el `setup.exe`, verifica su
+SHA-256 contra `SHA256SUMS.txt` y lo ejecuta con `/S /UPDATE /R` para
+actualizarse en silencio y reabrirse. Si la descarga falla, ofrece abrir la
+página de la release como respaldo.
+
+La firma de código (Azure Trusted Signing) queda preparada como siguiente paso
+para eliminar los avisos de SmartScreen y los falsos positivos de antivirus.
 
 Variables opcionales del workflow:
 

@@ -127,6 +127,7 @@ fn main() {
             commands::artcraft_open_folder,
             commands::artcraft_set_launcher_path,
             commands::check_self_update,
+            commands::download_self_update,
             commands::install_self_update,
             commands::export_diagnostics,
             commands::window_minimize,

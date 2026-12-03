@@ -50,10 +50,13 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
 pub fn is_pid_running(pid: u32) -> bool {
     #[cfg(target_os = "windows")]
     {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         let output = Command::new("tasklist")
             .args(["/FI", &format!("PID eq {pid}"), "/NH", "/FO", "CSV"])
             .stdin(Stdio::null())
             .stderr(Stdio::null())
+            .creation_flags(CREATE_NO_WINDOW)
             .output();
         output
             .map(|output| {
@@ -72,10 +75,13 @@ pub fn is_pid_running(pid: u32) -> bool {
 pub fn running_images() -> Vec<String> {
     #[cfg(target_os = "windows")]
     {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         let output = Command::new("tasklist")
             .args(["/FO", "CSV", "/NH"])
             .stdin(Stdio::null())
             .stderr(Stdio::null())
+            .creation_flags(CREATE_NO_WINDOW)
             .output();
         let Ok(output) = output else {
             return Vec::new();
