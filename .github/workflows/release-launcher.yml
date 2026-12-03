@@ -26,7 +26,9 @@ jobs:
         with:
           node-version: 20
       - name: Install Trunk
-        run: cargo install trunk --locked
+        uses: taiki-e/install-action@v2
+        with:
+          tool: trunk
       - name: Contract and tests
         run: |
           cargo test -p infernal-protocol -p infernal-hub
@@ -41,11 +43,20 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Get-ChildItem -Path launcher/src-tauri/target/release/bundle -Recurse -Include *.exe,*.msi |
+          $bundle = "target/release/bundle"
+          if (-not (Test-Path $bundle)) {
+            $bundle = "launcher/src-tauri/target/release/bundle"
+          }
+          Get-ChildItem -Path $bundle -Recurse -Include *.exe,*.msi |
             Copy-Item -Destination dist
+          Get-ChildItem dist | Format-Table Name, Length
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
+          body: |
+            ## Infernal Studio 0.1.0
+
+            Descarga **Infernal Studio_0.1.0_x64-setup.exe** y ejecútalo.
+            El instalador crea el acceso directo en el escritorio y en el menú de inicio.
           files: dist/*
-          fail_on_unmatched_files: false
+          fail_on_unmatched_files: true
