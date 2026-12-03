@@ -129,6 +129,16 @@ pub struct InstalledInfo {
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct CustomAppInfo {
+    pub id: String,
+    pub name: String,
+    pub path: String,
+    #[serde(default)]
+    pub args: String,
+    pub running: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct ArtCraftApp {
     pub id: String,
     pub name: String,
@@ -164,6 +174,7 @@ pub struct Snapshot {
     pub source_errors: Vec<SourceError>,
     pub jobs: Vec<JobInfo>,
     pub running: Vec<String>,
+    pub custom_apps: Vec<CustomAppInfo>,
     pub artcraft: ArtCraftSnapshot,
     pub data_dir: String,
     pub logs_dir: String,

@@ -8,8 +8,8 @@ use infernal_protocol::{Catalog, CATALOG_SCHEMA};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::model::{
-    CatalogCache, InstalledInfo, JobInfo, Notification, Settings, Snapshot, SourceCache,
-    SourceError, SourceInfo,
+    CatalogCache, CustomAppInfo, CustomAppRecord, InstalledInfo, JobInfo, Notification, Settings,
+    Snapshot, SourceCache, SourceError, SourceInfo,
 };
 use crate::paths::AppPaths;
 use crate::util;
@@ -38,6 +38,7 @@ pub struct AppState {
     pub running: Mutex<HashMap<String, u32>>,
     pub notifications: Mutex<Vec<Notification>>,
     pub artcraft: Mutex<Option<crate::model::ArtCraftSnapshot>>,
+    pub custom_apps: Mutex<Vec<CustomAppRecord>>,
     /// Serializa las escrituras de instalación (una descarga/instalación a la vez).
     pub write_lock: Mutex<()>,
 }
@@ -47,6 +48,7 @@ impl AppState {
         let settings = load_settings(&paths);
         let notifications = load_notifications(&paths);
         let (catalog, checked_at, etags) = load_catalog_cache(&paths);
+        let custom_apps = read_json(&paths.custom_apps_file()).unwrap_or_default();
         Self {
             paths,
             settings: Mutex::new(settings),
@@ -62,6 +64,7 @@ impl AppState {
             running: Mutex::new(HashMap::new()),
             notifications: Mutex::new(notifications),
             artcraft: Mutex::new(None),
+            custom_apps: Mutex::new(custom_apps),
             write_lock: Mutex::new(()),
         }
     }
@@ -149,6 +152,10 @@ pub fn save_settings(paths: &AppPaths, settings: &Settings) -> Result<(), String
     write_json(&paths.settings_file(), settings)
 }
 
+pub fn save_custom_apps(paths: &AppPaths, apps: &[CustomAppRecord]) -> Result<(), String> {
+    write_json(&paths.custom_apps_file(), &apps.to_vec())
+}
+
 pub fn load_notifications(paths: &AppPaths) -> Vec<Notification> {
     read_json(&paths.notifications_file()).unwrap_or_default()
 }
@@ -204,6 +211,20 @@ pub fn build_snapshot(app: &AppHandle) -> Result<Snapshot, String> {
         running.keys().cloned().collect()
     };
     running.sort();
+
+    let custom_apps = state
+        .custom_apps
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|app| CustomAppInfo {
+            id: app.id.clone(),
+            name: app.name.clone(),
+            path: app.path.clone(),
+            args: app.args.clone(),
+            running: running.contains(&format!("custom:{}", app.id)),
+        })
+        .collect::<Vec<_>>();
 
     let mut installed = Vec::new();
     for app in installed_raw {
@@ -326,6 +347,7 @@ pub fn build_snapshot(app: &AppHandle) -> Result<Snapshot, String> {
         source_errors: errors,
         jobs,
         running,
+        custom_apps,
         artcraft,
         data_dir: state.paths.data.to_string_lossy().to_string(),
         logs_dir: state.paths.logs.to_string_lossy().to_string(),

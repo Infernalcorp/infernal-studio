@@ -71,6 +71,15 @@ fn svg(name: &str) -> &'static str {
         "activity" => {
             r#"<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>"#
         }
+        "plus" => {
+            r#"<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>"#
+        }
+        "solid-diamond" => {
+            r#"<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M12 1.6 22.4 12 12 22.4 1.6 12Z"/></svg>"#
+        }
+        "solid-app" => {
+            r#"<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M12 2 3 6.5v11L12 22l9-4.5v-11L12 2Zm0 2.2 6.6 3.3L12 10.8 5.4 7.5 12 4.2ZM5 9.1l6 3v7.3l-6-3V9.1Zm14 0v7.3l-6 3v-7.3l6-3Z"/></svg>"#
+        }
         "more" => {
             r#"<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>"#
         }
@@ -83,4 +92,28 @@ fn svg(name: &str) -> &'static str {
 #[component]
 pub fn Icon(name: &'static str) -> impl IntoView {
     view! { <span class="ico" aria-hidden="true" inner_html=svg(name)></span> }
+}
+
+/// Marca de Infernal Studio: rombo vectorial de contorno grueso.
+#[component]
+pub fn BrandMark(#[prop(default = 40)] size: u32) -> impl IntoView {
+    view! {
+        <span
+            class="brand-mark"
+            style=format!("width:{size}px;height:{size}px")
+            aria-hidden="true"
+        >
+            <svg
+                viewBox="0 0 24 24"
+                width="100%"
+                height="100%"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linejoin="miter"
+            >
+                <path d="M12 2.2 21.8 12 12 21.8 2.2 12Z"/>
+            </svg>
+        </span>
+    }
 }

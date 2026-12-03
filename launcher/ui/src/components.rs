@@ -3,11 +3,10 @@
 use leptos::html;
 use leptos::*;
 
+use crate::api;
 use crate::ctx::{app_ctx, Confirm, ToastKind};
-use crate::icons::Icon;
+use crate::icons::{BrandMark, Icon};
 use crate::models::*;
-
-const SIGIL: &str = include_str!("../../../assets/logos/infernal.txt");
 
 fn phase_label(phase: &str) -> &'static str {
     match phase {
@@ -52,7 +51,7 @@ pub fn Topbar() -> impl IntoView {
     view! {
         <header class="topbar" data-tauri-drag-region="true">
             <div class="brand" data-tauri-drag-region="true">
-                <pre class="sigil" aria-hidden="true">{SIGIL}</pre>
+                <BrandMark size=42/>
                 <div class="brand-copy" data-tauri-drag-region="true">
                     <div class="wordmark">"INFERNAL STUDIO"</div>
                     <div class="suite">"APP HUB · MONOCROMO"</div>
@@ -110,6 +109,12 @@ pub fn SuiteBar() -> impl IntoView {
             .map(|snapshot| snapshot.installed.len())
             .unwrap_or(0)
     };
+    let custom_count = move || {
+        ctx.snapshot
+            .get()
+            .map(|snapshot| snapshot.custom_apps.len())
+            .unwrap_or(0)
+    };
 
     view! {
         <section class="suitebar">
@@ -133,6 +138,16 @@ pub fn SuiteBar() -> impl IntoView {
                     <span class="suite-glyph"><Icon name="sparkles"/></span>
                     "ARTCRAFT"
                     <span class="suite-count"><Icon name="external"/></span>
+                </button>
+                <button
+                    class=move || if ctx.tab.get() == "apps" { "suite-tab active" } else { "suite-tab" }
+                    role="tab"
+                    aria-selected=move || (ctx.tab.get() == "apps").to_string()
+                    on:click=move |_| ctx.set_tab.set("apps".to_string())
+                >
+                    <span class="suite-glyph"><Icon name="package"/></span>
+                    "MIS APPS"
+                    <span class="suite-count">{move || format!("{:02}", custom_count())}</span>
                 </button>
                 <span class="suite-indicator" class:right=move || ctx.tab.get() == "artcraft"></span>
             </div>
@@ -349,7 +364,6 @@ pub fn AppCard(app: AppView) -> impl IntoView {
     };
 
     let name = app.name.clone();
-    let logo = app.logo.clone();
     let subtitle = app.subtitle.clone();
     let description = app.description.clone();
     let entrypoint = app.entrypoint.clone();
@@ -365,7 +379,7 @@ pub fn AppCard(app: AppView) -> impl IntoView {
             </div>
             <div class="card-main">
                 <div class="logo-tile">
-                    <pre aria-hidden="true">{logo}</pre>
+                    <span class="tile-icon"><Icon name="solid-diamond"/></span>
                 </div>
                 <div class="card-copy">
                     <div class="app-title">
@@ -804,7 +818,7 @@ pub fn ArtCraftPanel() -> impl IntoView {
                                             <span class="version">{if version.is_empty() { "—".to_string() } else { format!("v{version}") }}</span>
                                         </div>
                                         <div class="card-main">
-                                            <div class="logo-tile ac-tile"><Icon name="sparkles"/></div>
+                                            <div class="logo-tile ac-tile"><span class="tile-icon"><Icon name="sparkles"/></span></div>
                                             <div class="card-copy">
                                                 <div class="app-title"><span>{name.clone()}</span></div>
                                                 <p class="description mono-dim path-line">{path.clone()}</p>
@@ -823,6 +837,244 @@ pub fn ArtCraftPanel() -> impl IntoView {
                 </Show>
             </section>
         </main>
+    }
+}
+
+#[component]
+pub fn MyAppsPanel() -> impl IntoView {
+    let ctx = app_ctx();
+    let apps = move || {
+        ctx.snapshot
+            .get()
+            .map(|snapshot| snapshot.custom_apps)
+            .unwrap_or_default()
+    };
+    let (pending, set_pending) = create_signal(None::<String>);
+    let (name, set_name) = create_signal(String::new());
+    let (args, set_args) = create_signal(String::new());
+
+    let pick = move |_| {
+        let ctx = app_ctx();
+        ctx.begin_busy(
+            "SELECCIONANDO APLICACIÓN",
+            "Abriendo el explorador de archivos…",
+        );
+        spawn_local(async move {
+            match api::pick_executable().await {
+                Ok(Some(path)) => {
+                    let file_name = path.rsplit(['\\', '/']).next().unwrap_or(path.as_str());
+                    let stem = file_name
+                        .rsplit_once('.')
+                        .map(|(stem, _)| stem)
+                        .unwrap_or(file_name);
+                    set_name.set(stem.to_string());
+                    set_pending.set(Some(path));
+                }
+                Ok(None) => {}
+                Err(error) => ctx.error(error),
+            }
+            ctx.end_busy();
+        });
+    };
+
+    let confirm = move |_| {
+        let ctx = app_ctx();
+        let Some(path) = pending.get_untracked() else {
+            return;
+        };
+        let name = name.get_untracked();
+        let args = args.get_untracked();
+        ctx.begin_busy("AÑADIENDO APLICACIÓN", "Guardando el acceso local…");
+        spawn_local(async move {
+            match api::add_custom_app(name, path, args).await {
+                Ok(snapshot) => {
+                    ctx.set_snapshot.set(Some(snapshot));
+                    ctx.ok("Aplicación añadida.");
+                    set_pending.set(None);
+                }
+                Err(error) => ctx.error(error),
+            }
+            ctx.end_busy();
+        });
+    };
+
+    let cancel = move |_| {
+        set_pending.set(None);
+        set_name.set(String::new());
+        set_args.set(String::new());
+    };
+
+    view! {
+        <main class="content">
+            <section class="artcraft-hero apps-hero">
+                <div class="artcraft-status">
+                    <span class="status-dot online"></span>
+                    <div>
+                        <div class="artcraft-kicker">"ACCESOS LOCALES"</div>
+                        <h2>"MIS APLICACIONES"</h2>
+                        <p>"Añade cualquier ejecutable de Windows y lánzalo desde aquí, sin salir del launcher."</p>
+                    </div>
+                </div>
+                <div class="artcraft-actions">
+                    <button class="primary" on:click=pick>
+                        <Icon name="plus"/>" AÑADIR APP"
+                    </button>
+                </div>
+            </section>
+
+            <Show when=move || pending.get().is_some()>
+                <section class="section">
+                    <div class="section-head">
+                        <span class="section-title">"NUEVA APLICACIÓN"</span>
+                        <span class="section-count">"LOCAL"</span>
+                    </div>
+                    <div class="form-row">
+                        <input
+                            class="input"
+                            type="text"
+                            placeholder="Nombre"
+                            aria-label="Nombre de la aplicación"
+                            prop:value=move || name.get()
+                            on:input=move |event| set_name.set(event_target_value(&event))
+                        />
+                        <input
+                            class="input"
+                            type="text"
+                            placeholder="Argumentos (opcional)"
+                            aria-label="Argumentos"
+                            prop:value=move || args.get()
+                            on:input=move |event| set_args.set(event_target_value(&event))
+                        />
+                        <button class="button" on:click=confirm>"GUARDAR"</button>
+                        <button class="button ghost" on:click=cancel>"CANCELAR"</button>
+                    </div>
+                    <p class="hint mono-dim path-line">{move || pending.get().unwrap_or_default()}</p>
+                </section>
+            </Show>
+
+            <section class="section">
+                <div class="section-head">
+                    <span class="section-title">"APLICACIONES AÑADIDAS"</span>
+                    <span class="section-count">{move || format!("{:02}", apps().len())}</span>
+                </div>
+                <Show
+                    when=move || !apps().is_empty()
+                    fallback=move || view! {
+                        <div class="empty-inline">
+                            <span>"AÚN NO HAS AÑADIDO APLICACIONES. PULSA AÑADIR APP."</span>
+                        </div>
+                    }
+                >
+                    <div class="apps-grid cards ac-grid">
+                        <For
+                            each=apps
+                            key=|app| app.id.clone()
+                            children=move |app| view! { <CustomAppCard app=app/> }
+                        />
+                    </div>
+                </Show>
+            </section>
+        </main>
+    }
+}
+
+#[component]
+fn CustomAppCard(app: CustomAppInfo) -> impl IntoView {
+    let id = app.id.clone();
+    let name = app.name.clone();
+    let path = app.path.clone();
+    let running = app.running;
+    let card_class = if running {
+        "app-card running"
+    } else {
+        "app-card installed"
+    };
+
+    let launch_id = id.clone();
+    let close_id = id.clone();
+    let folder_id = id.clone();
+    let remove_id = id.clone();
+    let remove_name = name.clone();
+
+    view! {
+        <article class=card_class>
+            <div class="card-head">
+                <span class=if running { "badge badge-run" } else { "badge badge-local" }>
+                    {if running { "EN EJECUCIÓN" } else { "LOCAL" }}
+                </span>
+                <span class="version">"EXTERNA"</span>
+            </div>
+            <div class="card-main">
+                <div class="logo-tile"><span class="tile-icon"><Icon name="solid-app"/></span></div>
+                <div class="card-copy">
+                    <div class="app-title"><span>{name.clone()}</span></div>
+                    <p class="description mono-dim path-line">{path.clone()}</p>
+                </div>
+            </div>
+            <div class="card-actions">
+                {if running {
+                    view! {
+                        <button
+                            class="primary danger"
+                            on:click=move |_| {
+                                let ctx = app_ctx();
+                                ctx.run(
+                                    Some("Cerrando aplicación…".to_string()),
+                                    api::close_custom_app(close_id.clone()),
+                                    move |snapshot| ctx.set_snapshot.set(Some(snapshot)),
+                                );
+                            }
+                        >"CERRAR"</button>
+                    }
+                    .into_view()
+                } else {
+                    view! {
+                        <button
+                            class="primary"
+                            on:click=move |_| {
+                                let ctx = app_ctx();
+                                ctx.run(
+                                    Some("Abriendo aplicación…".to_string()),
+                                    api::launch_custom_app(launch_id.clone()),
+                                    move |snapshot| ctx.set_snapshot.set(Some(snapshot)),
+                                );
+                            }
+                        >"ABRIR"</button>
+                    }
+                    .into_view()
+                }}
+                <button
+                    class="square"
+                    title="Abrir carpeta"
+                    aria-label="Abrir carpeta"
+                    on:click=move |_| {
+                        let ctx = app_ctx();
+                        ctx.run(
+                            None,
+                            api::open_custom_app_folder(folder_id.clone()),
+                            move |_| ctx.info("Carpeta abierta."),
+                        );
+                    }
+                ><Icon name="folder"/></button>
+                <button
+                    class="square remove"
+                    title="Quitar del launcher"
+                    aria-label="Quitar del launcher"
+                    on:click=move |_| {
+                        let ctx = app_ctx();
+                        let removed_name = remove_name.clone();
+                        ctx.run(
+                            None,
+                            api::remove_custom_app(remove_id.clone()),
+                            move |snapshot| {
+                                ctx.set_snapshot.set(Some(snapshot));
+                                ctx.info(format!("{removed_name} quitada."));
+                            },
+                        );
+                    }
+                ><Icon name="trash"/></button>
+            </div>
+        </article>
     }
 }
 
@@ -878,7 +1130,6 @@ fn DetailContent(app: AppView) -> impl IntoView {
         .as_ref()
         .map(|manifest| manifest.changelog.clone())
         .unwrap_or_default();
-    let logo = app.logo.clone();
     let description = app.description.clone();
     let entrypoint = app.entrypoint.clone();
     let subtitle = app.subtitle.clone();
@@ -1051,7 +1302,7 @@ fn DetailContent(app: AppView) -> impl IntoView {
             ><Icon name="close"/></button>
         </div>
         <div class="detail-body">
-            <pre class="detail-logo" aria-hidden="true">{logo}</pre>
+            <div class="detail-mark" aria-hidden="true"><Icon name="solid-diamond"/></div>
             <div class="detail-copy">
                 <div class="detail-version">{format!("CATÁLOGO v{latest_version}")}</div>
                 {subtitle_view}
@@ -1515,7 +1766,7 @@ pub fn Loading() -> impl IntoView {
     view! {
         <main class="content">
             <div class="boot-inline">
-                <pre class="boot-sigil" aria-hidden="true">{SIGIL}</pre>
+                <div class="boot-mark"><BrandMark size=64/></div>
                 <div class="boot-spinner">{move || ASCII_SPINNER[frame.get() % ASCII_SPINNER.len()]}</div>
                 <span class="boot-title">"CARGANDO ESTADO DEL LAUNCHER"</span>
                 <span class="boot-detail">"Leyendo catálogo, apps instaladas y ajustes…"</span>
@@ -1542,7 +1793,7 @@ pub fn LoadingOverlay() -> impl IntoView {
                     <div class="boot-overlay" role="status" aria-live="polite">
                         <div class="boot-panel">
                             <div class="boot-scanline"></div>
-                            <pre class="boot-sigil" aria-hidden="true">{SIGIL}</pre>
+                            <div class="boot-mark"><BrandMark size=84/></div>
                             <div class="boot-spinner">{spinner}</div>
                             <div class="boot-title">{busy.title}</div>
                             <div class="boot-detail">{busy.detail}</div>

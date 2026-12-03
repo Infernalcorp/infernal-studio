@@ -174,6 +174,54 @@ pub async fn open_url(url: String) -> Result<(), String> {
     call("open_url", object(vec![("url", JsValue::from_str(&url))])).await
 }
 
+pub async fn pick_executable() -> Result<Option<String>, String> {
+    call("pick_executable", JsValue::UNDEFINED).await
+}
+
+pub async fn add_custom_app(name: String, path: String, args: String) -> Result<Snapshot, String> {
+    call(
+        "add_custom_app",
+        object(vec![
+            ("name", JsValue::from_str(&name)),
+            ("path", JsValue::from_str(&path)),
+            ("args", JsValue::from_str(&args)),
+        ]),
+    )
+    .await
+}
+
+pub async fn remove_custom_app(id: String) -> Result<Snapshot, String> {
+    call(
+        "remove_custom_app",
+        object(vec![("id", JsValue::from_str(&id))]),
+    )
+    .await
+}
+
+pub async fn launch_custom_app(id: String) -> Result<Snapshot, String> {
+    call(
+        "launch_custom_app",
+        object(vec![("id", JsValue::from_str(&id))]),
+    )
+    .await
+}
+
+pub async fn close_custom_app(id: String) -> Result<Snapshot, String> {
+    call(
+        "close_custom_app",
+        object(vec![("id", JsValue::from_str(&id))]),
+    )
+    .await
+}
+
+pub async fn open_custom_app_folder(id: String) -> Result<(), String> {
+    call(
+        "open_custom_app_folder",
+        object(vec![("id", JsValue::from_str(&id))]),
+    )
+    .await
+}
+
 pub async fn mark_notifications_read(ids: Vec<String>) -> Result<Snapshot, String> {
     let value = serde_wasm_bindgen::to_value(&ids).map_err(|error| error.to_string())?;
     call("mark_notifications_read", object(vec![("ids", value)])).await

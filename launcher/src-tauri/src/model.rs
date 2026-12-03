@@ -229,6 +229,24 @@ pub struct ArtCraftSnapshot {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CustomAppRecord {
+    pub id: String,
+    pub name: String,
+    pub path: String,
+    #[serde(default)]
+    pub args: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CustomAppInfo {
+    pub id: String,
+    pub name: String,
+    pub path: String,
+    pub args: String,
+    pub running: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Snapshot {
     pub launcher_version: String,
     pub platform: String,
@@ -244,6 +262,7 @@ pub struct Snapshot {
     pub source_errors: Vec<SourceError>,
     pub jobs: Vec<JobInfo>,
     pub running: Vec<String>,
+    pub custom_apps: Vec<CustomAppInfo>,
     pub artcraft: ArtCraftSnapshot,
     pub data_dir: String,
     pub logs_dir: String,

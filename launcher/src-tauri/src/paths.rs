@@ -62,6 +62,10 @@ impl AppPaths {
         self.data.join("notifications.json")
     }
 
+    pub fn custom_apps_file(&self) -> PathBuf {
+        self.data.join("custom-apps.json")
+    }
+
     pub fn catalog_cache_file(&self) -> PathBuf {
         self.cache.join("catalog-cache.json")
     }

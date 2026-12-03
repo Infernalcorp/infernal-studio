@@ -25,19 +25,24 @@ un catálogo remoto, instala cada app en su propia carpeta versionada y mantiene
 todo actualizado. La identidad visual es deliberadamente monocroma, con arte
 ASCII y una estética de terminal.
 
-Incluye una pestaña de integración de **solo lectura** con ArtCraft: detecta su
-instalación, abre su launcher y sus apps, y nunca modifica sus archivos,
-registro, firmas ni actualizador.
+Incluye tres pestañas: el catálogo **INFERNAL**, la integración de **solo
+lectura** con **ARTCRAFT** (detecta su instalación, abre su launcher y sus apps,
+y nunca modifica sus archivos, registro, firmas ni actualizador) y **MIS APPS**,
+donde puedes añadir cualquier ejecutable local y lanzarlo desde el launcher.
+
+La pestaña **INFERNAL** muestra únicamente las apps publicadas por Infernal
+Studio (como ASCII Video Studio); las apps de ArtCraft y las que añadas tú viven
+en sus propias pestañas, sin mezclarse.
 
 ## Capturas
 
-| Vista principal | ArtCraft | Actualización |
+| Vista principal | ArtCraft | Mis Apps |
 | --- | --- | --- |
-| ![Catálogo](docs/assets/launcher-home.png) | ![ArtCraft](docs/assets/launcher-artcraft.png) | ![Actualización](docs/assets/launcher-update.png) |
+| ![Catálogo](docs/assets/launcher-home.png) | ![ArtCraft](docs/assets/launcher-artcraft.png) | ![Mis Apps](docs/assets/launcher-apps.png) |
 
-| Pantalla de carga | Ajustes |
-| --- | --- |
-| ![Carga](docs/assets/launcher-loading.png) | ![Ajustes](docs/assets/launcher-settings.png) |
+| Actualización | Pantalla de carga | Ajustes |
+| --- | --- | --- |
+| ![Actualización](docs/assets/launcher-update.png) | ![Carga](docs/assets/launcher-loading.png) | ![Ajustes](docs/assets/launcher-settings.png) |
 
 ## Características
 
@@ -53,6 +58,8 @@ registro, firmas ni actualizador.
   instalador oficial, verifica su SHA-256 y se actualiza en silencio.
 - **Pantallas de carga ASCII** con fases reales (`DESCARGANDO`,
   `VERIFICANDO`, `EXTRAYENDO`, `INSTALANDO`) y progreso.
+- **Mis Apps**: añade cualquier `.exe`, `.bat` o `.cmd` con el explorador de
+  archivos, ponle nombre y lánzalo o ciérralo desde el launcher.
 - **Iconos Lucide** embebidos como SVG monocromo, sin dependencias de red.
 - **Ajustes persistentes**: fuentes, intervalos, versiones conservadas,
   notificaciones, movimiento reducido y cierre a la bandeja.

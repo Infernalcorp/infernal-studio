@@ -12,8 +12,8 @@ use serde_json::json;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 use crate::model::{
-    ArtCraftSnapshot, CatalogSource, JobInfo, Notification, SelfUpdateInfo, Settings, Snapshot,
-    SourceTest,
+    ArtCraftSnapshot, CatalogSource, CustomAppRecord, JobInfo, Notification, SelfUpdateInfo,
+    Settings, Snapshot, SourceTest,
 };
 use crate::state::{self, AppState, Job};
 use crate::util;
@@ -343,6 +343,213 @@ pub fn open_url(url: String) -> Result<(), String> {
         return Err("Solo se pueden abrir enlaces http o https.".to_string());
     }
     util::open_external(&url).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub async fn pick_executable() -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .set_title("Selecciona una aplicación")
+            .add_filter("Aplicaciones", &["exe", "bat", "cmd"])
+            .pick_file()
+            .map(|path| path.to_string_lossy().to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())
+}
+
+fn unique_custom_id(existing: &[CustomAppRecord], base: &str) -> String {
+    let base = if base.is_empty() { "app" } else { base };
+    if !existing.iter().any(|app| app.id == base) {
+        return base.to_string();
+    }
+    let mut index = 2;
+    loop {
+        let candidate = format!("{base}-{index}");
+        if !existing.iter().any(|app| app.id == candidate) {
+            return candidate;
+        }
+        index += 1;
+    }
+}
+
+#[tauri::command]
+pub fn add_custom_app(
+    app: AppHandle,
+    name: String,
+    path: String,
+    args: Option<String>,
+) -> Result<Snapshot, String> {
+    let path_buf = std::path::PathBuf::from(path.trim());
+    if !path_buf.is_file() {
+        return Err("El archivo seleccionado no existe.".to_string());
+    }
+    let extension = path_buf
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    if !matches!(extension.as_str(), "exe" | "bat" | "cmd") {
+        return Err("Selecciona un archivo .exe, .bat o .cmd.".to_string());
+    }
+    let fallback_name = path_buf
+        .file_stem()
+        .map(|stem| stem.to_string_lossy().to_string())
+        .unwrap_or_else(|| "Aplicación".to_string());
+    let name = {
+        let trimmed = name.trim();
+        if trimmed.is_empty() {
+            fallback_name
+        } else {
+            trimmed.to_string()
+        }
+    };
+    let path_text = path_buf.to_string_lossy().to_string();
+    {
+        let state = app.state::<AppState>();
+        let mut apps = state.custom_apps.lock().unwrap();
+        if apps
+            .iter()
+            .any(|existing| existing.path.eq_ignore_ascii_case(&path_text))
+        {
+            return Err("Esa aplicación ya está añadida.".to_string());
+        }
+        let id = unique_custom_id(&apps, &slug(&name));
+        apps.push(CustomAppRecord {
+            id,
+            name: name.clone(),
+            path: path_text,
+            args: args.unwrap_or_default(),
+        });
+        state::save_custom_apps(&state.paths, &apps)?;
+        state
+            .paths
+            .log("INFO", &format!("app personal añadida: {name}"));
+    }
+    state::emit_snapshot(&app);
+    state::build_snapshot(&app)
+}
+
+#[tauri::command]
+pub fn remove_custom_app(app: AppHandle, id: String) -> Result<Snapshot, String> {
+    let key = format!("custom:{id}");
+    let pid = { app.state::<AppState>().running.lock().unwrap().remove(&key) };
+    if let Some(pid) = pid {
+        let _ = util::kill_pid(pid);
+    }
+    {
+        let state = app.state::<AppState>();
+        let mut apps = state.custom_apps.lock().unwrap();
+        apps.retain(|app| app.id != id);
+        state::save_custom_apps(&state.paths, &apps)?;
+    }
+    state::emit_snapshot(&app);
+    state::build_snapshot(&app)
+}
+
+fn spawn_custom_app(record: &CustomAppRecord) -> std::io::Result<std::process::Child> {
+    let path = std::path::Path::new(&record.path);
+    let working_dir = path.parent().unwrap_or_else(|| std::path::Path::new("."));
+    let extension = path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let mut command = if matches!(extension.as_str(), "bat" | "cmd") {
+        let mut command = std::process::Command::new("cmd");
+        command.args(["/C", &record.path]);
+        command
+    } else {
+        std::process::Command::new(path)
+    };
+    if !record.args.trim().is_empty() {
+        command.args(record.args.split_whitespace());
+    }
+    command
+        .current_dir(working_dir)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command.spawn()
+}
+
+#[tauri::command]
+pub fn launch_custom_app(app: AppHandle, id: String) -> Result<Snapshot, String> {
+    let key = format!("custom:{id}");
+    let record = {
+        let state = app.state::<AppState>();
+        if state.running.lock().unwrap().contains_key(&key) {
+            return Err("La aplicación ya está en ejecución.".to_string());
+        }
+        let found = state
+            .custom_apps
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|app| app.id == id)
+            .cloned()
+            .ok_or_else(|| format!("{id} no está añadida."))?;
+        found
+    };
+    let mut child = spawn_custom_app(&record).map_err(|error| error.to_string())?;
+    let pid = child.id();
+    {
+        let state = app.state::<AppState>();
+        state.running.lock().unwrap().insert(key.clone(), pid);
+        state
+            .paths
+            .log("INFO", &format!("lanzada app personal {id} (pid {pid})"));
+    }
+
+    let task_app = app.clone();
+    let task_key = key;
+    let task_id = id;
+    std::thread::spawn(move || {
+        let _ = child.wait();
+        let state = task_app.state::<AppState>();
+        state.running.lock().unwrap().remove(&task_key);
+        state
+            .paths
+            .log("INFO", &format!("cerrada app personal {task_id}"));
+        state::emit_snapshot(&task_app);
+    });
+    state::emit_snapshot(&app);
+    state::build_snapshot(&app)
+}
+
+#[tauri::command]
+pub fn close_custom_app(app: AppHandle, id: String) -> Result<Snapshot, String> {
+    let key = format!("custom:{id}");
+    let pid = { app.state::<AppState>().running.lock().unwrap().remove(&key) };
+    if let Some(pid) = pid {
+        util::kill_pid(pid).map_err(|error| error.to_string())?;
+        app.state::<AppState>()
+            .paths
+            .log("INFO", &format!("cerrada app personal {id}"));
+    }
+    state::emit_snapshot(&app);
+    state::build_snapshot(&app)
+}
+
+#[tauri::command]
+pub fn open_custom_app_folder(app: AppHandle, id: String) -> Result<(), String> {
+    let path = app
+        .state::<AppState>()
+        .custom_apps
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|app| app.id == id)
+        .map(|app| std::path::PathBuf::from(&app.path))
+        .ok_or_else(|| format!("{id} no está añadida."))?;
+    let folder = path.parent().unwrap_or_else(|| std::path::Path::new("."));
+    util::open_folder(folder).map_err(|error| error.to_string())
 }
 
 #[tauri::command]

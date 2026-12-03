@@ -1,6 +1,6 @@
 [package]
 name = "infernal-launcher"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "Infernal Studio launcher"
 
@@ -19,6 +19,7 @@ serde.workspace = true
 serde_json.workspace = true
 semver.workspace = true
 reqwest.workspace = true
+rfd = "0.15"
 infernal-hub = { path = "../../shared/infernal-hub" }
 infernal-protocol = { path = "../../shared/infernal-protocol" }
 
