@@ -5,16 +5,17 @@ metadatos. El launcher no contiene ninguna app de ejemplo: `catalog.json` nace
 vacío y cada proyecto publica su propia entrada.
 
 El catálogo público vive en el repositorio
-[`Infernalcorp/infernal-catalog`](https://github.com/Infernalcorp/infernal-catalog)
-y el launcher lo consulta por defecto en:
+[`Infernalcorp/infernal-studio`](https://github.com/Infernalcorp/infernal-studio),
+en `catalog/catalog.json`, y el launcher lo consulta por defecto en:
 
 ```text
-https://raw.githubusercontent.com/Infernalcorp/infernal-catalog/main/catalog.json
+https://raw.githubusercontent.com/Infernalcorp/infernal-studio/main/catalog/catalog.json
 ```
 
-`catalog/catalog.json` dentro de este repositorio es solo el respaldo incrustado
-que se usa cuando no hay red en el primer arranque. Para publicar apps, edita el
-catálogo de `infernal-catalog` y súbelo a `main`.
+Ese mismo archivo es el respaldo incrustado que se usa cuando no hay red en el
+primer arranque. Para publicar apps, edita `catalog/catalog.json`, valídalo con
+la CLI y súbelo a `main`. También puedes añadir fuentes externas desde
+**Ajustes → Fuentes**.
 
 ## Contrato
 

@@ -120,8 +120,29 @@ pub fn write_json<T: serde::Serialize>(path: &std::path::Path, value: &T) -> Res
     std::fs::rename(&tmp, path).map_err(|error| error.to_string())
 }
 
+/// URL del catálogo público anterior. Las instalaciones que ya la tenían
+/// guardada se migran al repositorio principal para no quedar apuntando a un
+/// repositorio que dejó de existir.
+const LEGACY_CATALOG_URL: &str =
+    "https://raw.githubusercontent.com/Infernalcorp/infernal-catalog/main/catalog.json";
+
+fn migrate_sources(settings: &mut Settings) -> bool {
+    let mut changed = false;
+    for source in &mut settings.sources {
+        if source.url == LEGACY_CATALOG_URL {
+            source.url = crate::model::DEFAULT_SOURCE_URL.to_string();
+            changed = true;
+        }
+    }
+    changed
+}
+
 pub fn load_settings(paths: &AppPaths) -> Settings {
-    read_json(&paths.settings_file()).unwrap_or_default()
+    let mut settings: Settings = read_json(&paths.settings_file()).unwrap_or_default();
+    if migrate_sources(&mut settings) {
+        let _ = save_settings(paths, &settings);
+    }
+    settings
 }
 
 pub fn save_settings(paths: &AppPaths, settings: &Settings) -> Result<(), String> {
@@ -328,4 +349,25 @@ pub fn update_job(app: &AppHandle, job_id: &str, update: impl FnOnce(&mut JobInf
         job.info.clone()
     };
     let _ = app.emit("job://updated", info);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn migrates_legacy_catalog_url() {
+        let mut settings = Settings::default();
+        settings.sources[0].url = LEGACY_CATALOG_URL.to_string();
+        assert!(migrate_sources(&mut settings));
+        assert_eq!(settings.sources[0].url, crate::model::DEFAULT_SOURCE_URL);
+    }
+
+    #[test]
+    fn keeps_custom_sources_untouched() {
+        let mut settings = Settings::default();
+        settings.sources[0].url = "https://example.com/catalog.json".to_string();
+        assert!(!migrate_sources(&mut settings));
+        assert_eq!(settings.sources[0].url, "https://example.com/catalog.json");
+    }
 }
