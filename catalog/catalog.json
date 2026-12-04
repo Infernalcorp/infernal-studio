@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-04T20:43:55Z",
+  "generated_at": "2026-12-04T20:56:14Z",
   "apps": [
     {
       "schema": 1,
@@ -12,17 +12,17 @@
       "description": "Editor profesional de imagen en arte ASCII con capas, selección inteligente y exportación.",
       "subtitle": "IMAGEN A ASCII",
       "icon": "image",
-      "repo": "https://github.com/Infernalcorp/infernal-studio",
+      "repo": "https://github.com/Infernalcorp/Ascii-studio",
       "logo_ascii": "+------------------+\n|   A S C I I      |\n|   S T U D I O    |\n|              >_  |\n+------------------+\n",
       "entrypoint": "ascii-studio.exe",
       "platforms": {
         "windows-x86_64": {
-          "url": "https://github.com/Infernalcorp/infernal-studio/releases/download/ascii-studio-v3.0.0/ASCIIStudio-3.0.0-windows-x64.zip",
+          "url": "https://github.com/Infernalcorp/Ascii-studio/releases/download/ascii-studio-v3.0.0/ASCIIStudio-3.0.0-windows-x64.zip",
           "sha256": "2e880d8629d1330557a26aa3b66a336bbc57382aa6659150d8249a3c646800fa",
           "size": 2951707
         }
       },
-      "published_at": "2026-12-04T20:43:55Z",
+      "published_at": "2026-12-04T20:56:14Z",
       "changelog": "Primera edición del editor de imagen: shape match, capas, selecciones y exportación."
     },
     {
