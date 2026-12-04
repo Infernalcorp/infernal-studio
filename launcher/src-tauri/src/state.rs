@@ -241,13 +241,10 @@ pub fn build_snapshot(app: &AppHandle) -> Result<Snapshot, String> {
                 icon: app.icon.clone(),
                 accent: app.accent.clone(),
                 section: app.section.clone(),
-                catalog_id: resolved.catalog_id.or_else(|| app.catalog_id.clone()),
-                artcraft_id: app.artcraft_id.clone(),
                 version: resolved.version,
                 latest: resolved.latest,
                 update_available: resolved.update_available,
-                update_source: resolved.update_source,
-                origin: app.origin.clone(),
+                updatable: resolved.updatable,
             }
         })
         .collect::<Vec<_>>();

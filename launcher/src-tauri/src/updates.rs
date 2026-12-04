@@ -1,4 +1,9 @@
-//! Emparejamiento de apps personales con catálogos y cálculo de actualizaciones.
+//! Emparejamiento de apps personales con las fuentes conocidas.
+//!
+//! Una app añadida a mano puede coincidir con una entrada de cualquier catálogo
+//! (Infernal, fuentes del usuario o el catálogo oficial de ArtCraft). Si la
+//! entrada permite descarga directa, el launcher puede actualizarla; si no,
+//! solo se avisa y la app se actualiza al abrirse.
 
 use std::path::Path;
 
@@ -11,8 +16,9 @@ pub struct Resolved {
     pub version: Option<String>,
     pub latest: Option<String>,
     pub update_available: bool,
-    pub update_source: Option<String>,
+    pub updatable: bool,
     pub catalog_id: Option<String>,
+    pub artcraft_id: Option<String>,
 }
 
 pub fn resolve(
@@ -24,24 +30,6 @@ pub fn resolve(
         .version
         .clone()
         .or_else(|| crate::fileinfo::file_version(Path::new(&record.path)));
-
-    if let Some(id) = record.artcraft_id.as_deref() {
-        if let Some(app) = artcraft.and_then(|catalog| catalog.app(id)) {
-            let update_available = version
-                .as_deref()
-                .map(|current| {
-                    infernal_hub::update_available(current, &app.latest).unwrap_or(false)
-                })
-                .unwrap_or(false);
-            return Resolved {
-                version,
-                latest: Some(app.latest.clone()),
-                update_available,
-                update_source: Some("ArtCraft".to_string()),
-                catalog_id: record.catalog_id.clone(),
-            };
-        }
-    }
 
     let manifest = record
         .catalog_id
@@ -60,9 +48,34 @@ pub fn resolve(
             version,
             latest: Some(manifest.version.clone()),
             update_available,
-            update_source: Some("Catálogo".to_string()),
+            updatable: true,
             catalog_id: Some(manifest.id.clone()),
+            artcraft_id: None,
         };
+    }
+
+    if let Some(artcraft) = artcraft {
+        let app = record
+            .artcraft_id
+            .as_deref()
+            .and_then(|id| artcraft.app(id))
+            .or_else(|| match_artcraft(record, artcraft));
+        if let Some(app) = app {
+            let update_available = version
+                .as_deref()
+                .map(|current| {
+                    infernal_hub::update_available(current, &app.latest).unwrap_or(false)
+                })
+                .unwrap_or(false);
+            return Resolved {
+                version,
+                latest: Some(app.latest.clone()),
+                update_available,
+                updatable: false,
+                catalog_id: None,
+                artcraft_id: Some(app.id.clone()),
+            };
+        }
     }
 
     Resolved {
@@ -71,7 +84,7 @@ pub fn resolve(
     }
 }
 
-/// Coincidencia conservadora: mismo nombre de ejecutable o mismo nombre de app.
+/// Coincidencia conservadora con un catálogo: mismo ejecutable o mismo nombre.
 pub fn match_manifest<'a>(
     record: &CustomAppRecord,
     catalog: &'a Catalog,
@@ -85,6 +98,22 @@ pub fn match_manifest<'a>(
             .file_name()
             .map(|value| value.to_string_lossy().to_lowercase());
         manifest_exe.is_some() && manifest_exe == exe || normalize(&manifest.name) == name
+    })
+}
+
+fn match_artcraft<'a>(
+    record: &CustomAppRecord,
+    catalog: &'a crate::artcraft_catalog::Catalog,
+) -> Option<&'a crate::artcraft_catalog::CatalogApp> {
+    let stem = Path::new(&record.path)
+        .file_stem()
+        .map(|name| name.to_string_lossy().to_lowercase());
+    let name = normalize(&record.name);
+    catalog.apps.iter().find(|app| {
+        stem.as_deref()
+            .map(|stem| stem == app.binary.to_lowercase())
+            .unwrap_or(false)
+            || normalize(&app.name) == name
     })
 }
 
@@ -143,6 +172,7 @@ mod tests {
             artcraft_id: None,
             version: Some("2.2.0".into()),
             origin: None,
+            notified_version: None,
         };
         let matched = match_manifest(&record, &catalog).unwrap();
         assert_eq!(matched.id, "ascii-video");

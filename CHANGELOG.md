@@ -3,6 +3,20 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/);
 el proyecto usa SemVer.
 
+## [0.8.0] — 2026-12-04
+
+### Cambiado
+
+- Sin tratos especiales para ArtCraft en la interfaz: sus apps se añaden como
+  cualquier otro `.exe` y se ven igual que el resto.
+- Las actualizaciones que requieren abrir la app solo se **avisan** (una vez por
+  versión) y se hacen al abrirla; el launcher ya no descarga ni instala MSI.
+- El aviso de versión nueva es genérico: funciona para cualquier app emparejada
+  con una fuente conocida, sin nombrar a ArtCraft.
+- Drag & drop de tarjetas reescrito con eventos de ratón: fantasma que sigue al
+  cursor, resaltado de la sección y zona de creación; se desactiva sobre
+  botones, selectores y campos.
+
 ## [0.7.0] — 2026-12-04
 
 ### Añadido

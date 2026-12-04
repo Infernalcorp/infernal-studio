@@ -42,18 +42,17 @@ await invoke('uninstall_app', { id: 'ascii-video', version: null });
 - Abrir el `.lnk` lanza la app (el log muestra `lanzada ascii-video`).
 - `uninstall_app` borra la versión instalada y ambos accesos.
 
-## Comprobaciones de la iteración 0.7
+## Comprobaciones de la iteración 0.8
 
-- Solo hay dos pestañas: INFERNAL y MIS APPS; no existe la pestaña ARTCRAFT.
-- `add_custom_app` devuelve `icon`, `accent`, `version` y `catalog_id` cuando el
-  ejecutable coincide con una app del catálogo.
-- Arrastrar una tarjeta a una sección actualiza `section`; soltarla en la zona
-  de creación crea una sección nueva con la app dentro.
-- `artcraft_candidates` lee el catálogo oficial, localiza las apps instaladas y
-  devuelve `version`, `latest` y `update_available`.
-- `import_artcraft_apps` crea la ficha con `artcraft_id` y `origin: artcraft`.
-- `update_custom_app` encola una actualización: MSI para ArtCraft o el flujo del
-  catálogo para apps vinculadas.
+- Solo hay dos pestañas: INFERNAL y MIS APPS; no existe ninguna UI de ArtCraft.
+- `add_custom_app` acepta cualquier `.exe` y devuelve `version`, `latest`,
+  `update_available` y `updatable` si coincide con una fuente conocida.
+- `notify_custom_updates` crea **una** notificación por app y versión; repetir la
+  comprobación no duplica el aviso.
+- Para una app actualizable, `updatable` es `true` y aparece ACTUALIZAR; para una
+  que se actualiza al abrirse, `updatable` es `false`, solo hay aviso y ABRIR.
+- Arrastrar con el ratón mueve la tarjeta a la sección resaltada; soltarla en la
+  zona de creación crea una sección con la app dentro.
 - Con `app_colors = false`, la tarjeta no lleva `tinted` ni `--accent`; el hover
   conserva la iluminación blanca y el icono sigue en escala de grises.
 

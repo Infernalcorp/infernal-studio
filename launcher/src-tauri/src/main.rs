@@ -105,6 +105,22 @@ fn main() {
             build_tray(app)?;
             catalog::spawn_auto_checker(app.handle().clone());
 
+            // Catálogo de ArtCraft en segundo plano + avisos de versión nueva.
+            #[cfg(target_os = "windows")]
+            {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(3));
+                    loop {
+                        if crate::artcraft_catalog::ensure(&handle, true).is_some() {
+                            commands::notify_custom_updates(&handle);
+                            state::emit_snapshot(&handle);
+                        }
+                        std::thread::sleep(std::time::Duration::from_secs(6 * 60 * 60));
+                    }
+                });
+            }
+
             // Abrir una app directamente desde un acceso directo.
             let args: Vec<String> = std::env::args().collect();
             if let Some(id) = commands::launch_arg_from(&args) {
@@ -160,8 +176,7 @@ fn main() {
             commands::set_custom_app_section,
             commands::create_section,
             commands::update_custom_app,
-            commands::artcraft_candidates,
-            commands::import_artcraft_apps,
+            commands::check_custom_updates,
             commands::remove_custom_app,
             commands::launch_custom_app,
             commands::close_custom_app,

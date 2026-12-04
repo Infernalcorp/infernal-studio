@@ -26,19 +26,20 @@ todo actualizado. La identidad visual es deliberadamente monocroma, con arte
 ASCII y una estética de terminal.
 
 Incluye dos pestañas fijas: el catálogo **INFERNAL** y **MIS APPS**, el centro
-donde viven tus ejecutables locales y las apps de **ARTCRAFT**, importadas desde
-su catálogo oficial. Infernal Studio comprueba sus actualizaciones y las instala
-desde aquí, sin que tengas que abrir el launcher de ArtCraft.
+donde viven tus ejecutables locales. Añadir una app es igual para todas: eliges
+su `.exe` y aparece como una tarjeta más. Si su nombre o ejecutable coincide con
+una fuente conocida, el launcher detecta la versión nueva; si puede descargarla,
+la actualiza; si depende de la propia app, solo te avisa y se actualiza al
+abrirla.
 
 La pestaña **INFERNAL** muestra únicamente las apps publicadas por Infernal
-Studio (como ASCII Video Studio); tus apps y las de ArtCraft viven en MIS APPS,
-sin mezclarse.
+Studio (como ASCII Video Studio); tus apps viven en MIS APPS, sin mezclarse.
 
 ## Capturas
 
-| Vista principal | MIS APPS | Importar de ArtCraft |
+| Vista principal | MIS APPS | Aviso de versión |
 | --- | --- | --- |
-| ![Catálogo](docs/assets/launcher-home.png) | ![Mis Apps](docs/assets/launcher-apps.png) | ![Importar de ArtCraft](docs/assets/launcher-artcraft.png) |
+| ![Catálogo](docs/assets/launcher-home.png) | ![Mis Apps](docs/assets/launcher-apps.png) | ![Aviso de versión](docs/assets/launcher-app-update.png) |
 
 | Actualización | Pantalla de carga | Ajustes |
 | --- | --- | --- |
@@ -65,12 +66,10 @@ sin mezclarse.
 - **Mis Apps**: añade cualquier `.exe`, `.bat` o `.cmd`, organízalo en secciones
   propias y arrastra las tarjetas entre ellas. El icono real del ejecutable tiñe
   la tarjeta con su color predominante.
-- **Apps de ArtCraft dentro de MIS APPS**: importa las instaladas desde su
-  catálogo oficial, con detección de versión nueva y actualización desde el
-  launcher (MSI oficial verificado con SHA-256).
-- **Actualizaciones para apps personales**: si el ejecutable coincide con una
-  app de tus catálogos, la tarjeta muestra la versión nueva y permite
-  actualizarla con el flujo normal.
+- **Avisos de versión nueva**: si una app coincide con una fuente conocida, la
+  tarjeta muestra la versión nueva. Las que el launcher puede descargar se
+  actualizan con un botón; las que se actualizan al abrirse solo se avisan (una
+  vez por versión) y se actualizan al lanzarlas.
 - **Colores configurables**: activa o desactiva el tinte por app; desactivado,
   la iluminación del hover se mantiene en blanco y los iconos en monocromo.
 - **Accesos directos**: al instalar se crean en el Escritorio y el Menú Inicio
@@ -174,7 +173,7 @@ mismos assets.
 
 ```text
 launcher/
-  src-tauri/           Backend Tauri: estado, catálogo, hub, comandos, ArtCraft
+  src-tauri/           Backend Tauri: estado, catálogo, hub, comandos y versiones
   ui/                  Interfaz Leptos (CSR → WASM), iconos y sistema visual
 shared/
   infernal-protocol    Contrato del catálogo y manifiestos (sin Tauri)

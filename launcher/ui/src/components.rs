@@ -2,6 +2,7 @@
 
 use leptos::html;
 use leptos::*;
+use wasm_bindgen::JsCast;
 
 use crate::api;
 use crate::ctx::{app_ctx, Confirm, ToastKind};
@@ -706,6 +707,27 @@ pub fn CatalogView(
     }
 }
 
+#[derive(Clone, Debug, PartialEq)]
+struct DragState {
+    id: String,
+    name: String,
+    icon: Option<String>,
+    start_x: f64,
+    start_y: f64,
+    x: f64,
+    y: f64,
+    active: bool,
+}
+
+fn section_at(x: f64, y: f64) -> Option<String> {
+    let document = window().document()?;
+    let element = document.element_from_point(x as f32, y as f32)?;
+    let target = element
+        .closest(".app-section, .section-create-drop")
+        .ok()??;
+    target.get_attribute("data-section")
+}
+
 #[component]
 pub fn MyAppsPanel() -> impl IntoView {
     let ctx = app_ctx();
@@ -727,13 +749,8 @@ pub fn MyAppsPanel() -> impl IntoView {
     let (form_section, set_form_section) = create_signal(String::new());
     let (editing, set_editing) = create_signal(None::<String>);
     let (edit_name, set_edit_name) = create_signal(String::new());
-    let (drag_app, set_drag_app) = create_signal(None::<String>);
+    let (drag, set_drag) = create_signal(None::<DragState>);
     let (drag_over, set_drag_over) = create_signal(None::<String>);
-    let (show_import, set_show_import) = create_signal(false);
-    let (candidates, set_candidates) = create_signal(None::<Vec<ArtCraftCandidate>>);
-    let (selected, set_selected) = create_signal(Vec::<String>::new());
-    let (import_section, set_import_section) = create_signal(String::new());
-    let (loading_candidates, set_loading_candidates) = create_signal(false);
 
     let pick = move |_| {
         let ctx = app_ctx();
@@ -849,76 +866,75 @@ pub fn MyAppsPanel() -> impl IntoView {
         );
     };
 
-    let load_candidates = move |force: bool| {
-        let ctx = app_ctx();
-        set_loading_candidates.set(true);
-        spawn_local(async move {
-            match api::artcraft_candidates(force).await {
-                Ok(list) => {
-                    set_selected.set(
-                        list.iter()
-                            .filter(|candidate| {
-                                candidate.update_available && candidate.path.is_some()
-                            })
-                            .map(|candidate| candidate.id.clone())
-                            .collect(),
-                    );
-                    set_candidates.set(Some(list));
+    let move_listener = window_event_listener(
+        leptos::ev::pointermove,
+        move |event: web_sys::PointerEvent| {
+            let Some(mut state) = drag.get_untracked() else {
+                return;
+            };
+            if !state.active {
+                let dx = event.client_x() as f64 - state.start_x;
+                let dy = event.client_y() as f64 - state.start_y;
+                if dx * dx + dy * dy < 36.0 {
+                    return;
                 }
-                Err(error) => ctx.error(error),
+                state.active = true;
             }
-            set_loading_candidates.set(false);
-        });
-    };
+            state.x = event.client_x() as f64;
+            state.y = event.client_y() as f64;
+            set_drag_over.set(section_at(state.x, state.y));
+            set_drag.set(Some(state));
+            event.prevent_default();
+        },
+    );
 
-    let open_import = move |_| {
-        set_show_import.set(true);
-        if candidates.get_untracked().is_none() {
-            load_candidates(true);
-        }
-    };
-
-    let toggle_candidate = move |id: String, checked: bool| {
-        set_selected.update(|list| {
-            if checked {
-                if !list.contains(&id) {
-                    list.push(id);
-                }
-            } else {
-                list.retain(|current| current != &id);
-            }
-        });
-    };
-
-    let do_import = move |_| {
-        let ctx = app_ctx();
-        let ids = selected.get_untracked();
-        let section = import_section.get_untracked();
-        let section = if section.is_empty() {
-            None
-        } else {
-            Some(section)
+    let up_listener = window_event_listener(leptos::ev::mouseup, move |_event| {
+        let Some(state) = drag.get_untracked() else {
+            return;
         };
-        if ids.is_empty() {
-            ctx.info("Selecciona al menos una app.");
+        let over = drag_over.get_untracked();
+        let active = state.active;
+        set_drag.set(None);
+        set_drag_over.set(None);
+        if !active {
             return;
         }
-        ctx.begin_busy(
-            "IMPORTANDO APPS DE ARTCRAFT",
-            "Extrayendo iconos y guardando accesos…",
-        );
-        spawn_local(async move {
-            match api::import_artcraft_apps(ids, section).await {
-                Ok(snapshot) => {
+        let Some(over) = over else {
+            return;
+        };
+        if over == "__new__" {
+            let ctx = app_ctx();
+            let id = format!("sec-{:x}", js_sys::Date::now() as u64);
+            let edit_id = id.clone();
+            ctx.run(
+                None,
+                api::create_section(id, "NUEVA SECCIÓN".to_string(), Some(state.id)),
+                move |snapshot| {
                     ctx.set_snapshot.set(Some(snapshot));
-                    ctx.ok("Apps de ArtCraft añadidas a MIS APPS.");
-                    set_show_import.set(false);
-                }
-                Err(error) => ctx.error(error),
-            }
-            ctx.end_busy();
-        });
-    };
+                    set_edit_name.set("NUEVA SECCIÓN".to_string());
+                    set_editing.set(Some(edit_id));
+                },
+            );
+        } else {
+            let section = if over == "__general__" {
+                None
+            } else {
+                Some(over)
+            };
+            move_app(state.id, section);
+        }
+    });
+
+    let cancel_listener = window_event_listener(leptos::ev::blur, move |_event| {
+        set_drag.set(None);
+        set_drag_over.set(None);
+    });
+
+    on_cleanup(move || {
+        move_listener.remove();
+        up_listener.remove();
+        cancel_listener.remove();
+    });
 
     let groups = move || {
         let all = apps();
@@ -951,7 +967,10 @@ pub fn MyAppsPanel() -> impl IntoView {
     };
 
     view! {
-        <main class="content" on:dragend=move |_| set_drag_over.set(None)>
+        <main
+            class="content"
+            class:dragging=move || drag.get().map(|state| state.active).unwrap_or(false)
+        >
             <section class="artcraft-hero apps-hero">
                 <div class="artcraft-status">
                     <span class="status-dot online"></span>
@@ -965,78 +984,11 @@ pub fn MyAppsPanel() -> impl IntoView {
                     <button class="button ghost" on:click=move |_| open_new_section()>
                         <Icon name="plus"/>" NUEVA SECCIÓN"
                     </button>
-                    <button class="button ghost" on:click=open_import>
-                        <Icon name="package"/>" AÑADIR DE ARTCRAFT"
-                    </button>
                     <button class="primary" on:click=pick>
                         <Icon name="plus"/>" AÑADIR APP"
                     </button>
                 </div>
             </section>
-
-            <Show when=move || show_import.get()>
-                <section class="section import-panel">
-                    <div class="section-head">
-                        <span class="section-title">"APPS DE ARTCRAFT"</span>
-                        <span class="section-count">
-                            {move || candidates.get().map(|list| format!("{:02}", list.len())).unwrap_or_else(|| "--".to_string())}
-                        </span>
-                        <button class="button ghost mini-button" on:click=move |_| load_candidates(true)>
-                            "REFRESCAR"
-                        </button>
-                        <button class="button ghost mini-button" on:click=move |_| set_show_import.set(false)>
-                            "CERRAR"
-                        </button>
-                    </div>
-                    <p class="hint mono-dim">
-                        "Se importan como apps tuyas. Si hay una versión nueva, podrás actualizarlas desde su tarjeta."
-                    </p>
-                    <Show when=move || loading_candidates.get()>
-                        <div class="empty-inline"><span>"LEYENDO EL CATÁLOGO DE ARTCRAFT…"</span></div>
-                    </Show>
-                    <Show when=move || !loading_candidates.get()>
-                        <div class="import-list">
-                            {move || candidates.get().unwrap_or_default().into_iter().map(|candidate| {
-                                let id = candidate.id.clone();
-                                let can = candidate.path.is_some();
-                                let checked = selected.get().contains(&id);
-                                let version = match (&candidate.version, &candidate.latest) {
-                                    (Some(current), latest) if candidate.update_available => format!("v{current} → v{latest}"),
-                                    (Some(current), _) => format!("v{current}"),
-                                    (None, latest) => format!("v{latest}"),
-                                };
-                                view! {
-                                    <label class="import-row" class:disabled=!can>
-                                        <input
-                                            type="checkbox"
-                                            prop:checked=checked
-                                            disabled=!can
-                                            on:change=move |event| toggle_candidate(candidate.id.clone(), event_target_checked(&event))
-                                        />
-                                        <span class="import-name">{candidate.name.clone()}</span>
-                                        <span class="import-version">{version}</span>
-                                        <span class="import-path">{candidate.path.clone().unwrap_or_else(|| "No localizada".to_string())}</span>
-                                    </label>
-                                }
-                            }).collect_view()}
-                        </div>
-                        <div class="form-row">
-                            <select
-                                class="input select"
-                                aria-label="Sección para las apps importadas"
-                                prop:value=move || import_section.get()
-                                on:change=move |event| set_import_section.set(event_target_value(&event))
-                            >
-                                <option value="">"SIN SECCIÓN"</option>
-                                {move || sections().into_iter().map(|section| view! {
-                                    <option value=section.id.clone()>{section.name}</option>
-                                }).collect_view()}
-                            </select>
-                            <button class="button" on:click=do_import>"IMPORTAR SELECCIONADAS"</button>
-                        </div>
-                    </Show>
-                </section>
-            </Show>
 
             <Show when=move || pending.get().is_some()>
                 <section class="section">
@@ -1085,9 +1037,7 @@ pub fn MyAppsPanel() -> impl IntoView {
                 let has_items = !items.is_empty();
                 let drop_key = section_id.clone().unwrap_or_else(|| "__general__".to_string());
                 let class_key = drop_key.clone();
-                let over_key = drop_key.clone();
-                let leave_key = drop_key.clone();
-                let drop_section = section_id.clone();
+                let check_key = drop_key.clone();
                 let rename_id = section_id.clone();
                 let remove_id = section_id.clone();
                 let check_id = section_id.clone();
@@ -1127,7 +1077,7 @@ pub fn MyAppsPanel() -> impl IntoView {
                     view! {
                         <div class="apps-grid cards ac-grid">
                             {items.into_iter().map(|app| view! {
-                                <CustomAppCard app=app drag_app=drag_app set_drag_app=set_drag_app/>
+                                <CustomAppCard app=app drag=drag set_drag=set_drag/>
                             }).collect_view()}
                         </div>
                     }
@@ -1143,31 +1093,14 @@ pub fn MyAppsPanel() -> impl IntoView {
                 view! {
                     <section
                         class="section app-section"
+                        data-section=drop_key.clone()
                         class:drop-target=move || drag_over.get().as_deref() == Some(class_key.as_str())
-                        on:dragover=move |event| {
-                            event.prevent_default();
-                            set_drag_over.set(Some(drop_key.clone()));
-                        }
-                        on:dragleave=move |_| {
-                            if drag_over.get_untracked().as_deref() == Some(leave_key.as_str()) {
-                                set_drag_over.set(None);
-                            }
-                        }
-                        on:drop=move |event| {
-                            event.prevent_default();
-                            set_drag_over.set(None);
-                            let app_id = drag_app.get_untracked();
-                            set_drag_app.set(None);
-                            if let Some(app_id) = app_id {
-                                move_app(app_id, drop_section.clone());
-                            }
-                        }
                     >
                         <div class="section-head">
                             <span class="section-title">{title.clone()}</span>
                             <span class="section-count">{format!("{count:02}")}</span>
                             {tools}
-                            <Show when=move || drag_over.get().as_deref() == Some(over_key.as_str())>
+                            <Show when=move || drag_over.get().as_deref() == Some(check_key.as_str())>
                                 <span class="drop-hint">"SUELTA AQUÍ"</span>
                             </Show>
                         </div>
@@ -1203,37 +1136,25 @@ pub fn MyAppsPanel() -> impl IntoView {
 
             <div
                 class="section-create-drop"
+                data-section="__new__"
                 class:drop-target=move || drag_over.get().as_deref() == Some("__new__")
-                on:dragover=move |event| {
-                    event.prevent_default();
-                    set_drag_over.set(Some("__new__".to_string()));
-                }
-                on:dragleave=move |_| {
-                    if drag_over.get_untracked().as_deref() == Some("__new__") {
-                        set_drag_over.set(None);
-                    }
-                }
-                on:drop=move |event| {
-                    event.prevent_default();
-                    set_drag_over.set(None);
-                    let app_id = drag_app.get_untracked();
-                    set_drag_app.set(None);
-                    let Some(app_id) = app_id else {
-                        return;
-                    };
-                    let ctx = app_ctx();
-                    let id = format!("sec-{:x}", js_sys::Date::now() as u64);
-                    let edit_id = id.clone();
-                    ctx.run(None, api::create_section(id, "NUEVA SECCIÓN".to_string(), Some(app_id)), move |snapshot| {
-                        ctx.set_snapshot.set(Some(snapshot));
-                        set_edit_name.set("NUEVA SECCIÓN".to_string());
-                        set_editing.set(Some(edit_id));
-                    });
-                }
             >
                 <Icon name="plus"/>
                 <span>"SUELTA UNA TARJETA AQUÍ PARA CREAR UNA SECCIÓN"</span>
             </div>
+
+            {move || drag.get().filter(|state| state.active).map(|state| {
+                let icon = state.icon.clone();
+                view! {
+                    <div class="drag-ghost" style=format!("left:{}px; top:{}px", state.x + 14.0, state.y + 14.0)>
+                        {match icon {
+                            Some(source) => view! { <img src=source alt=""/> }.into_view(),
+                            None => view! { <Icon name="solid-app"/> }.into_view(),
+                        }}
+                        <span>{state.name}</span>
+                    </div>
+                }
+            })}
         </main>
     }
 }
@@ -1241,8 +1162,8 @@ pub fn MyAppsPanel() -> impl IntoView {
 #[component]
 fn CustomAppCard(
     app: CustomAppInfo,
-    drag_app: ReadSignal<Option<String>>,
-    set_drag_app: WriteSignal<Option<String>>,
+    drag: ReadSignal<Option<DragState>>,
+    set_drag: WriteSignal<Option<DragState>>,
 ) -> impl IntoView {
     let ctx = app_ctx();
     let id = app.id.clone();
@@ -1250,6 +1171,7 @@ fn CustomAppCard(
     let path = app.path.clone();
     let running = app.running;
     let update = app.update_available;
+    let updatable = app.updatable;
     let accent = app.accent.clone().unwrap_or_default();
     let has_tint = app.accent.is_some();
     let icon = app.icon.clone();
@@ -1271,16 +1193,6 @@ fn CustomAppCard(
     } else {
         "app-card custom installed"
     };
-    let origin = app
-        .origin
-        .as_deref()
-        .map(|origin| match origin {
-            "artcraft" => "ARTCRAFT",
-            "catalog" => "CATÁLOGO",
-            _ => "LOCAL",
-        })
-        .unwrap_or("LOCAL");
-    let managed = matches!(app.origin.as_deref(), Some("artcraft") | Some("catalog"));
     let version_text = match (&app.version, &app.latest) {
         (Some(current), Some(latest)) if update => format!("v{current} → v{latest}"),
         (Some(current), _) => format!("v{current}"),
@@ -1294,13 +1206,15 @@ fn CustomAppCard(
     let remove_id = id.clone();
     let remove_name = name.clone();
     let update_id = id.clone();
-    let drag_id = id.clone();
+    let down_id = id.clone();
+    let down_name = name.clone();
+    let down_icon = icon.clone();
     let move_id = store_value(id.clone());
 
     view! {
         <article
             class=card_class
-            class:dragging=move || drag_app.get().as_deref() == Some(id.as_str())
+            class:dragging=move || drag.get().map(|state| state.active && state.id == id).unwrap_or(false)
             class:tinted=move || has_tint && colors()
             style=move || {
                 if has_tint && colors() {
@@ -1309,13 +1223,37 @@ fn CustomAppCard(
                     String::new()
                 }
             }
-            draggable="true"
-            on:dragstart=move |_| set_drag_app.set(Some(drag_id.clone()))
-            on:dragend=move |_| set_drag_app.set(None)
+            on:mousedown=move |event: web_sys::MouseEvent| {
+                if let Some(target) = event
+                    .target()
+                    .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
+                {
+                    if target
+                        .closest("button, select, input, textarea, a")
+                        .ok()
+                        .flatten()
+                        .is_some()
+                    {
+                        return;
+                    }
+                }
+                let x = event.client_x() as f64;
+                let y = event.client_y() as f64;
+                set_drag.set(Some(DragState {
+                    id: down_id.clone(),
+                    name: down_name.clone(),
+                    icon: down_icon.clone(),
+                    start_x: x,
+                    start_y: y,
+                    x,
+                    y,
+                    active: false,
+                }));
+            }
         >
             <div class="card-head">
                 <span class=if update { "badge badge-update" } else { "badge badge-local" }>
-                    {if update { "ACTUALIZACIÓN" } else { origin }}
+                    {if update { "NUEVA VERSIÓN" } else { "LOCAL" }}
                 </span>
                 <span class="version">{version_text.clone()}</span>
             </div>
@@ -1323,7 +1261,7 @@ fn CustomAppCard(
                 <div class="logo-tile custom-tile">
                     {match icon {
                         Some(source) => view! {
-                            <img class="app-icon-img" src=source alt=""/>
+                            <img class="app-icon-img" src=source alt="" draggable="false"/>
                         }.into_view(),
                         None => view! {
                             <span class="tile-icon"><Icon name="solid-app"/></span>
@@ -1333,8 +1271,8 @@ fn CustomAppCard(
                 <div class="card-copy">
                     <div class="app-title"><span>{name.clone()}</span></div>
                     <p class="description mono-dim path-line">{path.clone()}</p>
-                    {if managed {
-                        view! { <p class="card-origin">{origin}" · GESTIONADA"</p> }.into_view()
+                    {if update && !updatable {
+                        view! { <p class="card-update-hint">"ABRE LA APP PARA ACTUALIZAR"</p> }.into_view()
                     } else {
                         ().into_view()
                     }}
@@ -1372,7 +1310,7 @@ fn CustomAppCard(
                 </div>
             </Show>
             <div class="card-actions">
-                {if update {
+                {if update && updatable {
                     view! {
                         <button
                             class="primary update"
@@ -2067,8 +2005,8 @@ pub fn Onboarding() -> impl IntoView {
                     ),
                     _ => (
                         "03 · TU ECOSISTEMA",
-                        "MIS APPS Y ARTCRAFT",
-                        "Añade cualquier .exe en MIS APPS, organízalo en secciones e importa las apps de ArtCraft. Los accesos directos abren todo a través del launcher.",
+                        "TUS APLICACIONES",
+                        "Añade cualquier .exe en MIS APPS y organízalo en secciones. Si hay una versión nueva, la tarjeta te avisa. Los accesos directos abren todo a través del launcher.",
                         "EMPEZAR",
                     ),
                 };

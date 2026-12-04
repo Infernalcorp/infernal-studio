@@ -79,6 +79,9 @@ fn App() -> impl IntoView {
         if let Ok(snapshot) = api::refresh_catalog(false).await {
             set_snapshot.set(Some(snapshot));
         }
+        if let Ok(snapshot) = api::check_custom_updates().await {
+            set_snapshot.set(Some(snapshot));
+        }
         if auto_updates {
             if let Ok(info) = api::check_self_update().await {
                 set_self_update.set(Some(info));

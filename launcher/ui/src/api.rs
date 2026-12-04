@@ -7,7 +7,7 @@ use serde::de::DeserializeOwned;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 
-use crate::models::{ArtCraftCandidate, JobInfo, SelfUpdateInfo, Settings, Snapshot, SourceTest};
+use crate::models::{JobInfo, SelfUpdateInfo, Settings, Snapshot, SourceTest};
 
 #[wasm_bindgen]
 extern "C" {
@@ -226,32 +226,16 @@ pub async fn create_section(
     .await
 }
 
-pub async fn artcraft_candidates(force: bool) -> Result<Vec<ArtCraftCandidate>, String> {
-    call(
-        "artcraft_candidates",
-        object(vec![("force", JsValue::from_bool(force))]),
-    )
-    .await
-}
-
-pub async fn import_artcraft_apps(
-    ids: Vec<String>,
-    section: Option<String>,
-) -> Result<Snapshot, String> {
-    let ids = serde_wasm_bindgen::to_value(&ids).map_err(|error| error.to_string())?;
-    call(
-        "import_artcraft_apps",
-        object(vec![("ids", ids), ("section", optional(&section))]),
-    )
-    .await
-}
-
 pub async fn update_custom_app(id: String) -> Result<JobInfo, String> {
     call(
         "update_custom_app",
         object(vec![("id", JsValue::from_str(&id))]),
     )
     .await
+}
+
+pub async fn check_custom_updates() -> Result<Snapshot, String> {
+    call("check_custom_updates", JsValue::UNDEFINED).await
 }
 
 pub async fn remove_custom_app(id: String) -> Result<Snapshot, String> {

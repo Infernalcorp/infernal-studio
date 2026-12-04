@@ -2695,3 +2695,56 @@ a {
 .app-card.custom:not(.tinted) .app-icon-img {
   filter: grayscale(1);
 }
+
+/* ------------------------------------------------ v0.8 drag por puntero */
+.app-card.custom {
+  cursor: grab;
+}
+.content.dragging {
+  user-select: none;
+  cursor: grabbing;
+}
+.drag-ghost {
+  position: fixed;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 260px;
+  padding: 8px 10px;
+  border: 1px solid var(--white);
+  background: #070708;
+  color: var(--white);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+}
+.drag-ghost img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+.drag-ghost span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card-update-hint {
+  margin: 5px 0 0;
+  color: var(--white);
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: 0.12em;
+}
+
+/* Evita el arrastre nativo de la imagen del icono: el drag es de la tarjeta. */
+.app-icon-img {
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+.app-card.custom {
+  user-select: none;
+  -webkit-user-drag: none;
+}

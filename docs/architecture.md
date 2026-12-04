@@ -7,11 +7,13 @@ Monorepo Rust con un launcher Tauri + Leptos y crates compartidos sin Tauri:
 ```text
 launcher/
   src-tauri/          Shell Tauri: ventana, bandeja, estado, comandos
-    src/model.rs      DTOs del puente (Settings, Snapshot, JobInfo, ArtCraft…)
+    src/model.rs      DTOs del puente (Settings, Snapshot, JobInfo…)
     src/paths.rs      Rutas bajo %LOCALAPPDATA%\InfernalStudio
     src/state.rs      Estado en memoria, persistencia y snapshots
     src/catalog.rs    Fusión de fuentes, ETag, fallback y auto-checker
-    src/artcraft.rs   Detección read-only y apertura externa
+    src/artcraft_catalog.rs  Fuente de versiones (solo lectura, sin instalar)
+    src/fileinfo.rs   Versión de un ejecutable de Windows
+    src/updates.rs    Emparejamiento y cálculo de actualizaciones
     src/commands.rs   Comandos `invoke` y trabajos de instalación
   ui/                 Interfaz Leptos CSR → WASM
     src/api.rs        Puente tipado con `window.__TAURI__`
@@ -31,14 +33,15 @@ assets/logos/         Logos ASCII (fuente)
 - `infernal-protocol` no depende de Tauri, red ni interfaz.
 - `infernal-hub` es la única capa que descarga, verifica y escribe instalaciones.
 - La interfaz no toca el sistema de archivos: solo invoca comandos tipados.
-- ArtCraft es un dominio aislado y de solo lectura.
+- El catálogo externo de ArtCraft se usa únicamente como fuente de versiones; el
+  launcher no descarga ni instala sus paquetes.
 - El launcher no conoce el interior de las apps: solo manifiestos y entrypoints.
 
 ## Flujo de datos
 
 1. La interfaz pide `snapshot` al arrancar.
 2. El backend combina catálogo remoto, catálogo embebido, caché local, apps
-   instaladas, trabajos activos, notificaciones y detección de ArtCraft.
+   instaladas, trabajos activos, notificaciones y versiones de apps locales.
 3. Cada mutación emite `snapshot://changed`; el progreso de instalación emite
    `job://updated`.
 4. La interfaz reemplaza el snapshot y vuelve a renderizar de forma reactiva.
@@ -81,7 +84,12 @@ lock de escritura.
 - El alta usa el diálogo nativo (`pick_executable`); se aceptan `.exe`, `.bat`
   y `.cmd`.
 - El lanzamiento usa `CREATE_NO_WINDOW`, seguimiento de PID y cierre con
-  `taskkill`. No se mezclan con el catálogo ni con ArtCraft.
+  `taskkill`. No se mezclan con el catálogo.
+- Al añadir una app se lee su versión del `.exe` y se empareja por nombre o
+  ejecutable con las fuentes conocidas.
+- Actualizables: la tarjeta ofrece ACTUALIZAR y usa el flujo del catálogo.
+- No actualizables desde el launcher: se muestra el aviso de versión nueva, se
+  guarda una notificación por versión y la app se actualiza al abrirse.
 
 ## Accesos directos
 
@@ -91,15 +99,14 @@ lock de escritura.
   el argumento y el launcher abre la app, ofreciendo actualizaciones.
 - Se eliminan al desinstalar; el icono se refresca al cambiar de versión.
 
-## ArtCraft
+## Apps con actualización
 
-La pestaña de ArtCraft es **informativa**:
-
-- Detecta su launcher por una ruta manual, registro de Windows y rutas conocidas.
-- Enumera apps detectadas en su carpeta de instalación.
-- Abre el launcher o una app con el shell del sistema.
-- No escribe en su registro, no modifica archivos, no intercepta su
-  actualizador y no altera firmas.
+- El catálogo oficial de ArtCraft se lee en segundo plano (caché de 6 h) y se
+  usa solo para conocer la última versión de cada app.
+- No se descarga ni ejecuta ningún MSI de ArtCraft. Si hay versión nueva, se
+  avisa una vez y la app se actualiza al abrirse.
+- Las apps que coinciden con un catálogo de Infernal Studio o del usuario sí se
+  actualizan desde el launcher con el flujo normal.
 
 ## Seguridad
 

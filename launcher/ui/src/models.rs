@@ -155,34 +155,13 @@ pub struct CustomAppInfo {
     #[serde(default)]
     pub section: Option<String>,
     #[serde(default)]
-    pub catalog_id: Option<String>,
-    #[serde(default)]
-    pub artcraft_id: Option<String>,
-    #[serde(default)]
     pub version: Option<String>,
     #[serde(default)]
     pub latest: Option<String>,
     #[serde(default)]
     pub update_available: bool,
     #[serde(default)]
-    pub update_source: Option<String>,
-    #[serde(default)]
-    pub origin: Option<String>,
-}
-
-#[derive(Clone, Debug, PartialEq, Deserialize)]
-pub struct ArtCraftCandidate {
-    pub id: String,
-    pub name: String,
-    #[serde(default)]
-    pub version: Option<String>,
-    pub latest: String,
-    #[serde(default)]
-    pub path: Option<String>,
-    pub installed: bool,
-    pub update_available: bool,
-    #[serde(default)]
-    pub website: Option<String>,
+    pub updatable: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]

@@ -69,8 +69,9 @@
 - [x] Pantallas de carga minimalistas con efecto de decodificación.
 - [x] MIS APPS con secciones, icono real y color predominante configurable.
 - [x] Arrastrar tarjetas a secciones y crear sección al soltar.
-- [x] Importar las apps de ArtCraft desde su catálogo oficial.
-- [x] Actualizar apps de ArtCraft y apps personales vinculadas a catálogos.
+- [x] Emparejar apps locales con fuentes conocidas para avisar de versiones nuevas.
+- [x] Aviso único por versión para apps que se actualizan al abrirse.
+- [x] Drag & drop con eventos de ratón y fantasma de arrastre.
 - [ ] Notificaciones nativas de Windows.
 - [x] Onboarding de primer arranque.
 - [ ] Auditoría de accesibilidad (teclado, foco, contraste).

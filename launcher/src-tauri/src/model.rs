@@ -245,6 +245,9 @@ pub struct CustomAppRecord {
     /// Origen de la app: `artcraft`, `catalog` o `local`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<String>,
+    /// Última versión para la que ya se mostró un aviso de actualización.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notified_version: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -261,32 +264,13 @@ pub struct CustomAppInfo {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub section: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub catalog_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub artcraft_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub latest: Option<String>,
     pub update_available: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub update_source: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub origin: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ArtCraftCandidate {
-    pub id: String,
-    pub name: String,
-    pub version: Option<String>,
-    pub latest: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub path: Option<String>,
-    pub installed: bool,
-    pub update_available: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub website: Option<String>,
+    /// `true` si el launcher puede instalar la actualización; `false` si la app
+    /// debe actualizarse al abrirse (solo se avisa).
+    pub updatable: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
