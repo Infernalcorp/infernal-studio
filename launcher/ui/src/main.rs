@@ -153,14 +153,7 @@ fn App() -> impl IntoView {
             <SuiteBar/>
             <Show
                 when=move || ctx.tab.get() == "infernal"
-                fallback=move || view! {
-                    <Show
-                        when=move || ctx.tab.get() == "artcraft"
-                        fallback=|| view! { <MyAppsPanel/> }
-                    >
-                        <ArtCraftPanel/>
-                    </Show>
-                }
+                fallback=|| view! { <MyAppsPanel/> }
             >
                 <FilterBar
                     query=query

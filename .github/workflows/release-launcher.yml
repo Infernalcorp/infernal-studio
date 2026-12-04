@@ -63,12 +63,12 @@ jobs:
             Descarga el instalador **..._x64-setup.exe** y ejecútalo. Se instala por
             usuario, con acceso directo en el escritorio y en el menú de inicio.
 
-            ### Novedades 0.6.0
-            - Pantallas de carga minimalistas con efecto de decodificación.
-            - Pestañas reordenables; el orden se conserva entre sesiones.
-            - MIS APPS con secciones, icono real del ejecutable y color predominante.
-            - ArtCraft: modo embebido reversible y enlace a su sitio oficial.
-            - Panel de ArtCraft simplificado, sin listas internas ni Craft AI MCP.
+            ### Novedades 0.7.0
+            - MIS APPS importa las apps instaladas de ArtCraft desde su catálogo oficial.
+            - Actualizaciones desde MIS APPS para ArtCraft y apps vinculadas a catálogos.
+            - Arrastra tarjetas entre secciones o suéltalas para crear una sección.
+            - Ajuste de colores por app: tinte o iluminación blanca.
+            - Fuera la pestaña ARTCRAFT y el arrastre de pestañas.
 
             Verifica la descarga con `SHA256SUMS.txt`.
           files: dist/*

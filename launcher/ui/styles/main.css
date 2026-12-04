@@ -1038,7 +1038,7 @@ a {
   align-items: center;
   justify-content: center;
   height: 32px;
-  padding: 0 14px;
+  padding: 0 14px 1px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--panel);
@@ -2561,4 +2561,137 @@ a {
 }
 .suite-tab {
   flex: 0 0 auto;
+}
+
+/* ---------------------------------------------- v0.7 MIS APPS drag & drop */
+.section.app-section {
+  transition: background 120ms ease, outline-color 120ms ease;
+  outline: 1px solid transparent;
+  outline-offset: 4px;
+}
+.section.app-section.drop-target {
+  background: color-mix(in srgb, var(--white) 4%, transparent);
+  outline-color: var(--white);
+}
+.app-card.dragging {
+  opacity: 0.4;
+}
+.drop-hint {
+  margin-left: auto;
+  padding: 2px 6px;
+  border: 1px solid var(--white);
+  color: var(--white);
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: 0.14em;
+}
+.section-create-drop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 1500px;
+  margin: 0 auto 24px;
+  padding: 18px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--dim);
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.14em;
+  transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+}
+.section-create-drop.drop-target {
+  border-color: var(--white);
+  background: var(--panel);
+  color: var(--white);
+}
+
+.card-origin {
+  margin: 4px 0 0;
+  color: var(--dim);
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: 0.1em;
+}
+.card-actions {
+  flex-wrap: wrap;
+}
+.card-actions .update {
+  flex: 1 1 100%;
+  order: -1;
+}
+.app-card.custom:not(.tinted):hover {
+  box-shadow: inset 2px 0 0 var(--white);
+}
+.app-card.custom:not(.tinted):hover .custom-tile {
+  border-color: var(--white);
+  background: #0c0c0e;
+}
+.mini-button {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 7px;
+  letter-spacing: 0.1em;
+}
+
+/* ------------------------------------------- importar apps de ArtCraft */
+.import-panel .hint {
+  margin: 0 0 12px;
+}
+.import-list {
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.import-row {
+  display: grid;
+  grid-template-columns: 18px minmax(120px, 190px) 130px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--mono);
+  font-size: 9px;
+  cursor: pointer;
+}
+.import-row:last-child {
+  border-bottom: 0;
+}
+.import-row.disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+.import-name {
+  color: var(--white);
+}
+.import-version {
+  color: var(--muted);
+}
+.import-path {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dim);
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.import-row input[type="checkbox"] {
+  accent-color: var(--white);
+}
+
+/* Centrado fino de botones con icono. */
+.button,
+.primary {
+  line-height: 1;
+}
+.button .ico {
+  flex: 0 0 auto;
+}
+
+/* Iluminación blanca cuando los colores están desactivados. */
+.app-card.custom:not(.tinted) .app-icon-img {
+  filter: grayscale(1);
 }

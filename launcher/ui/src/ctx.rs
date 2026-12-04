@@ -339,47 +339,6 @@ impl Ctx {
         });
     }
 
-    pub fn artcraft_set_path(&self, path: Option<String>) {
-        let ctx = *self;
-        self.run_busy(
-            "GUARDANDO RUTA DE ARTCRAFT",
-            "Validando el ejecutable indicado…",
-            api::artcraft_set_launcher_path(path),
-            move |snapshot| {
-                let mut current = ctx.snapshot.get();
-                if let Some(current) = current.as_mut() {
-                    current.artcraft = snapshot;
-                }
-                ctx.set_snapshot.set(current);
-                ctx.ok("Ruta de ArtCraft actualizada.");
-            },
-        );
-    }
-
-    pub fn artcraft_launch(&self) {
-        let ctx = *self;
-        self.run_busy(
-            "INICIANDO ARTCRAFT",
-            "Localizando el launcher y abriendo el proceso…",
-            api::artcraft_launch(),
-            move |_| {
-                ctx.ok("ArtCraft abierto.");
-                spawn_local(async move {
-                    if let Ok(snapshot) = api::snapshot().await {
-                        ctx.set_snapshot.set(Some(snapshot));
-                    }
-                });
-            },
-        );
-    }
-
-    pub fn artcraft_open_folder(&self) {
-        let ctx = *self;
-        self.run(None, api::artcraft_open_folder(), move |_| {
-            ctx.info("Carpeta de ArtCraft abierta.");
-        });
-    }
-
     pub fn update_settings(&self, update: impl FnOnce(&mut Settings)) {
         if let Some(snapshot) = self.snapshot.get_untracked() {
             let mut settings = snapshot.settings;

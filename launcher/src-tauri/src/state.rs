@@ -37,11 +37,10 @@ pub struct AppState {
     pub jobs: Mutex<HashMap<String, Job>>,
     pub running: Mutex<HashMap<String, u32>>,
     pub notifications: Mutex<Vec<Notification>>,
-    pub artcraft: Mutex<Option<crate::model::ArtCraftSnapshot>>,
     pub custom_apps: Mutex<Vec<CustomAppRecord>>,
-    /// Ventana de ArtCraft reparentada dentro del launcher (solo Windows).
+    /// Catálogo oficial de ArtCraft (solo lectura, solo Windows).
     #[cfg(target_os = "windows")]
-    pub embedded: Mutex<Option<crate::embed::Embedded>>,
+    pub artcraft_catalog: Mutex<Option<crate::artcraft_catalog::Catalog>>,
     /// Serializa las escrituras de instalación (una descarga/instalación a la vez).
     pub write_lock: Mutex<()>,
 }
@@ -57,6 +56,8 @@ impl AppState {
         if crate::appicon::hydrate(&mut custom_apps) {
             let _ = save_custom_apps(&paths, &custom_apps);
         }
+        #[cfg(target_os = "windows")]
+        let artcraft_catalog = crate::artcraft_catalog::load(&paths);
         Self {
             paths,
             settings: Mutex::new(settings),
@@ -71,10 +72,9 @@ impl AppState {
             jobs: Mutex::new(HashMap::new()),
             running: Mutex::new(HashMap::new()),
             notifications: Mutex::new(notifications),
-            artcraft: Mutex::new(None),
             custom_apps: Mutex::new(custom_apps),
             #[cfg(target_os = "windows")]
-            embedded: Mutex::new(None),
+            artcraft_catalog: Mutex::new(artcraft_catalog),
             write_lock: Mutex::new(()),
         }
     }
@@ -222,20 +222,33 @@ pub fn build_snapshot(app: &AppHandle) -> Result<Snapshot, String> {
     };
     running.sort();
 
+    #[cfg(target_os = "windows")]
+    let artcraft_catalog = state.artcraft_catalog.lock().unwrap().clone();
+
     let custom_apps = state
         .custom_apps
         .lock()
         .unwrap()
         .iter()
-        .map(|app| CustomAppInfo {
-            id: app.id.clone(),
-            name: app.name.clone(),
-            path: app.path.clone(),
-            args: app.args.clone(),
-            running: running.contains(&format!("custom:{}", app.id)),
-            icon: app.icon.clone(),
-            accent: app.accent.clone(),
-            section: app.section.clone(),
+        .map(|app| {
+            let resolved = crate::updates::resolve(app, &catalog, artcraft_catalog.as_ref());
+            CustomAppInfo {
+                id: app.id.clone(),
+                name: app.name.clone(),
+                path: app.path.clone(),
+                args: app.args.clone(),
+                running: running.contains(&format!("custom:{}", app.id)),
+                icon: app.icon.clone(),
+                accent: app.accent.clone(),
+                section: app.section.clone(),
+                catalog_id: resolved.catalog_id.or_else(|| app.catalog_id.clone()),
+                artcraft_id: app.artcraft_id.clone(),
+                version: resolved.version,
+                latest: resolved.latest,
+                update_available: resolved.update_available,
+                update_source: resolved.update_source,
+                origin: app.origin.clone(),
+            }
         })
         .collect::<Vec<_>>();
 
@@ -344,8 +357,6 @@ pub fn build_snapshot(app: &AppHandle) -> Result<Snapshot, String> {
         jobs
     };
 
-    let artcraft = crate::artcraft::ensure(app, false);
-
     Ok(Snapshot {
         launcher_version: app.package_info().version.to_string(),
         platform: infernal_hub::current_platform().to_string(),
@@ -361,7 +372,6 @@ pub fn build_snapshot(app: &AppHandle) -> Result<Snapshot, String> {
         jobs,
         running,
         custom_apps,
-        artcraft,
         data_dir: state.paths.data.to_string_lossy().to_string(),
         logs_dir: state.paths.logs.to_string_lossy().to_string(),
     })

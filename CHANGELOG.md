@@ -3,6 +3,26 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/);
 el proyecto usa SemVer.
 
+## [0.7.0] — 2026-12-04
+
+### Añadido
+
+- MIS APPS importa las apps instaladas de ArtCraft desde su catálogo oficial,
+  con su icono y su versión.
+- Actualizaciones desde MIS APPS: las apps de ArtCraft se actualizan con el MSI
+  oficial (SHA-256 verificado) y las apps vinculadas a cualquier catálogo usan
+  el flujo normal de instalación/actualización.
+- Arrastrar tarjetas entre secciones, con resaltado de la sección destino.
+- Zona “suelta aquí para crear una sección” que crea y asigna en un paso.
+- Ajuste **Colores por app** para activar o desactivar el tinte; desactivado
+  mantiene la iluminación en blanco y los iconos monocromos.
+
+### Cambiado
+
+- Fuera la pestaña ARTCRAFT y su modo embebido: ArtCraft vive en MIS APPS.
+- Fuera el arrastre de pestañas; INFERNAL y MIS APPS son fijas.
+- Pulido de centrado de botones con icono y de las tarjetas de MIS APPS.
+
 ## [0.6.0] — 2026-12-04
 
 ### Añadido

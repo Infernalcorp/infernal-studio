@@ -67,9 +67,10 @@
 - [x] CI con tests del launcher, clippy de UI y auditoría de dependencias.
 - [x] CONTRIBUTING, SECURITY, CHANGELOG y THIRD_PARTY.
 - [x] Pantallas de carga minimalistas con efecto de decodificación.
-- [x] Pestañas reordenables con orden persistente.
-- [x] MIS APPS con secciones, icono real y color predominante.
-- [x] ArtCraft embebido de forma reversible.
+- [x] MIS APPS con secciones, icono real y color predominante configurable.
+- [x] Arrastrar tarjetas a secciones y crear sección al soltar.
+- [x] Importar las apps de ArtCraft desde su catálogo oficial.
+- [x] Actualizar apps de ArtCraft y apps personales vinculadas a catálogos.
 - [ ] Notificaciones nativas de Windows.
 - [x] Onboarding de primer arranque.
 - [ ] Auditoría de accesibilidad (teclado, foco, contraste).

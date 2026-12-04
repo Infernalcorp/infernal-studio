@@ -32,7 +32,6 @@ pub struct Settings {
     pub reduce_motion: bool,
     pub view_mode: String,
     pub sort: String,
-    pub artcraft_launcher: Option<String>,
     pub close_to_tray: bool,
     pub notifications: bool,
     pub auto_check_updates: bool,
@@ -40,7 +39,7 @@ pub struct Settings {
     pub update_remind_version: Option<String>,
     pub create_shortcuts: bool,
     pub onboarded: bool,
-    pub tab_order: Vec<String>,
+    pub app_colors: bool,
     pub app_sections: Vec<AppSection>,
 }
 
@@ -54,7 +53,6 @@ impl Default for Settings {
             reduce_motion: false,
             view_mode: "grid".to_string(),
             sort: "name".to_string(),
-            artcraft_launcher: None,
             close_to_tray: true,
             notifications: true,
             auto_check_updates: true,
@@ -62,11 +60,7 @@ impl Default for Settings {
             update_remind_version: None,
             create_shortcuts: true,
             onboarded: false,
-            tab_order: vec![
-                "infernal".to_string(),
-                "artcraft".to_string(),
-                "apps".to_string(),
-            ],
+            app_colors: true,
             app_sections: Vec::new(),
         }
     }
@@ -160,26 +154,35 @@ pub struct CustomAppInfo {
     pub accent: Option<String>,
     #[serde(default)]
     pub section: Option<String>,
+    #[serde(default)]
+    pub catalog_id: Option<String>,
+    #[serde(default)]
+    pub artcraft_id: Option<String>,
+    #[serde(default)]
+    pub version: Option<String>,
+    #[serde(default)]
+    pub latest: Option<String>,
+    #[serde(default)]
+    pub update_available: bool,
+    #[serde(default)]
+    pub update_source: Option<String>,
+    #[serde(default)]
+    pub origin: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
-pub struct ArtCraftApp {
+pub struct ArtCraftCandidate {
     pub id: String,
     pub name: String,
-    pub version: String,
-    pub path: String,
-    pub running: bool,
-}
-
-#[derive(Clone, Debug, PartialEq, Deserialize)]
-pub struct ArtCraftSnapshot {
-    pub installed: bool,
     #[serde(default)]
-    pub launcher: Option<String>,
-    pub apps: Vec<ArtCraftApp>,
-    pub checked_at: u64,
-    pub source: String,
-    pub note: String,
+    pub version: Option<String>,
+    pub latest: String,
+    #[serde(default)]
+    pub path: Option<String>,
+    pub installed: bool,
+    pub update_available: bool,
+    #[serde(default)]
+    pub website: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -199,7 +202,6 @@ pub struct Snapshot {
     pub jobs: Vec<JobInfo>,
     pub running: Vec<String>,
     pub custom_apps: Vec<CustomAppInfo>,
-    pub artcraft: ArtCraftSnapshot,
     pub data_dir: String,
     pub logs_dir: String,
 }

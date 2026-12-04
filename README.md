@@ -25,29 +25,28 @@ un catálogo remoto, instala cada app en su propia carpeta versionada y mantiene
 todo actualizado. La identidad visual es deliberadamente monocroma, con arte
 ASCII y una estética de terminal.
 
-Incluye tres pestañas reordenables (arrastra para cambiar su orden): el catálogo
-**INFERNAL**, la integración de **solo lectura** con **ARTCRAFT** (detecta su
-instalación, abre su launcher —también embebido dentro del launcher— y nunca
-modifica sus archivos, registro, firmas ni actualizador) y **MIS APPS**, donde
-puedes añadir cualquier ejecutable local, organizarlo en secciones y lanzarlo.
+Incluye dos pestañas fijas: el catálogo **INFERNAL** y **MIS APPS**, el centro
+donde viven tus ejecutables locales y las apps de **ARTCRAFT**, importadas desde
+su catálogo oficial. Infernal Studio comprueba sus actualizaciones y las instala
+desde aquí, sin que tengas que abrir el launcher de ArtCraft.
 
 La pestaña **INFERNAL** muestra únicamente las apps publicadas por Infernal
-Studio (como ASCII Video Studio); las apps de ArtCraft y las que añadas tú viven
-en sus propias pestañas, sin mezclarse.
+Studio (como ASCII Video Studio); tus apps y las de ArtCraft viven en MIS APPS,
+sin mezclarse.
 
 ## Capturas
 
-| Vista principal | ArtCraft | Mis Apps |
+| Vista principal | MIS APPS | Importar de ArtCraft |
 | --- | --- | --- |
-| ![Catálogo](docs/assets/launcher-home.png) | ![ArtCraft](docs/assets/launcher-artcraft.png) | ![Mis Apps](docs/assets/launcher-apps.png) |
+| ![Catálogo](docs/assets/launcher-home.png) | ![Mis Apps](docs/assets/launcher-apps.png) | ![Importar de ArtCraft](docs/assets/launcher-artcraft.png) |
 
 | Actualización | Pantalla de carga | Ajustes |
 | --- | --- | --- |
 | ![Actualización](docs/assets/launcher-update.png) | ![Carga](docs/assets/launcher-loading.png) | ![Ajustes](docs/assets/launcher-settings.png) |
 
-| Onboarding | ArtCraft embebido |
-| --- | --- |
-| ![Onboarding](docs/assets/launcher-onboarding.png) | ![ArtCraft embebido](docs/assets/launcher-artcraft-embed.png) |
+| Onboarding |
+| --- |
+| ![Onboarding](docs/assets/launcher-onboarding.png) |
 
 ## Características
 
@@ -63,13 +62,17 @@ en sus propias pestañas, sin mezclarse.
   instalador oficial, verifica su SHA-256 y se actualiza en silencio.
 - **Pantallas de carga minimalistas** con texto `CARGANDO` y efecto de
   decodificación; sin barras ni paneles.
-- **Pestañas reordenables**: arrastra INFERNAL, ARTCRAFT o MIS APPS y el orden
-  se conserva entre sesiones.
 - **Mis Apps**: añade cualquier `.exe`, `.bat` o `.cmd`, organízalo en secciones
-  propias (crear, renombrar, eliminar), y usa el icono real del ejecutable con
-  un color predominante que tiñe la tarjeta al pasar el cursor.
-- **ArtCraft embebido**: abre su ventana dentro del launcher y vuelve a
-  sacarla con un clic; es reversible y no toca su instalación.
+  propias y arrastra las tarjetas entre ellas. El icono real del ejecutable tiñe
+  la tarjeta con su color predominante.
+- **Apps de ArtCraft dentro de MIS APPS**: importa las instaladas desde su
+  catálogo oficial, con detección de versión nueva y actualización desde el
+  launcher (MSI oficial verificado con SHA-256).
+- **Actualizaciones para apps personales**: si el ejecutable coincide con una
+  app de tus catálogos, la tarjeta muestra la versión nueva y permite
+  actualizarla con el flujo normal.
+- **Colores configurables**: activa o desactiva el tinte por app; desactivado,
+  la iluminación del hover se mantiene en blanco y los iconos en monocromo.
 - **Accesos directos**: al instalar se crean en el Escritorio y el Menú Inicio
   (aparecen en la búsqueda de Windows) y abren la app a través del launcher,
   con comprobación de actualizaciones.

@@ -12,7 +12,7 @@ use serde_json::json;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 use crate::model::{
-    ArtCraftSnapshot, CatalogSource, CustomAppRecord, JobInfo, Notification, SelfUpdateInfo,
+    ArtCraftCandidate, CatalogSource, CustomAppRecord, JobInfo, Notification, SelfUpdateInfo,
     Settings, Snapshot, SourceTest,
 };
 use crate::state::{self, AppState, Job};
@@ -76,19 +76,6 @@ pub fn save_settings(app: AppHandle, mut settings: Settings) -> Result<Snapshot,
 }
 
 fn sanitize_settings(settings: &mut Settings) {
-    const TABS: [&str; 3] = ["infernal", "artcraft", "apps"];
-    settings
-        .tab_order
-        .retain(|tab| TABS.contains(&tab.as_str()));
-    let mut seen_tabs = std::collections::HashSet::new();
-    settings
-        .tab_order
-        .retain(|tab| seen_tabs.insert(tab.clone()));
-    for tab in TABS {
-        if !settings.tab_order.iter().any(|current| current == tab) {
-            settings.tab_order.push(tab.to_string());
-        }
-    }
     settings
         .app_sections
         .retain(|section| !section.id.trim().is_empty() && !section.name.trim().is_empty());
@@ -495,6 +482,25 @@ pub fn add_custom_app(
             .any(|section| &section.id == id)
     });
     let (icon, accent) = extract_icon(&path_buf);
+    let version = file_version(&path_buf);
+    let catalog_id = {
+        let state = app.state::<AppState>();
+        let catalog = state.catalog.read().unwrap().catalog.clone();
+        let probe = CustomAppRecord {
+            id: String::new(),
+            name: name.clone(),
+            path: path_text.clone(),
+            args: String::new(),
+            icon: None,
+            accent: None,
+            section: None,
+            catalog_id: None,
+            artcraft_id: None,
+            version: None,
+            origin: None,
+        };
+        crate::updates::match_manifest(&probe, &catalog).map(|manifest| manifest.id.clone())
+    };
     {
         let state = app.state::<AppState>();
         let mut apps = state.custom_apps.lock().unwrap();
@@ -513,6 +519,10 @@ pub fn add_custom_app(
             icon,
             accent,
             section,
+            catalog_id,
+            artcraft_id: None,
+            version,
+            origin: Some("local".to_string()),
         });
         state::save_custom_apps(&state.paths, &apps)?;
         state
@@ -548,6 +558,399 @@ pub fn set_custom_app_section(
     }
     state::emit_snapshot(&app);
     state::build_snapshot(&app)
+}
+
+fn file_version(path: &std::path::Path) -> Option<String> {
+    #[cfg(target_os = "windows")]
+    {
+        crate::fileinfo::file_version(path)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = path;
+        None
+    }
+}
+
+#[tauri::command]
+pub fn artcraft_candidates(app: AppHandle, force: bool) -> Result<Vec<ArtCraftCandidate>, String> {
+    let catalog = crate::artcraft_catalog::ensure(&app, force).ok_or_else(|| {
+        "No se pudo leer el catálogo de ArtCraft. Comprueba tu conexión.".to_string()
+    })?;
+    Ok(catalog
+        .installed()
+        .into_iter()
+        .map(|installed| ArtCraftCandidate {
+            id: installed.id,
+            name: installed.name,
+            version: installed.version,
+            latest: installed.latest,
+            path: installed.path,
+            installed: true,
+            update_available: installed.update_available,
+            website: installed.website,
+        })
+        .collect())
+}
+
+#[tauri::command]
+pub fn import_artcraft_apps(
+    app: AppHandle,
+    ids: Vec<String>,
+    section: Option<String>,
+) -> Result<Snapshot, String> {
+    let catalog = crate::artcraft_catalog::ensure(&app, false)
+        .ok_or_else(|| "No se pudo leer el catálogo de ArtCraft.".to_string())?;
+    let installed = catalog.installed();
+    let section = section.filter(|id| {
+        app.state::<AppState>()
+            .settings()
+            .app_sections
+            .iter()
+            .any(|section| &section.id == id)
+    });
+    let mut imported = 0;
+    {
+        let state = app.state::<AppState>();
+        let mut apps = state.custom_apps.lock().unwrap();
+        for id in ids {
+            let Some(candidate) = installed.iter().find(|app| app.id == id) else {
+                continue;
+            };
+            let Some(path) = candidate.path.as_deref() else {
+                continue;
+            };
+            if apps
+                .iter()
+                .any(|existing| existing.path.eq_ignore_ascii_case(path))
+            {
+                continue;
+            }
+            let path_buf = std::path::PathBuf::from(path);
+            let (icon, accent) = extract_icon(&path_buf);
+            let version = candidate
+                .version
+                .clone()
+                .or_else(|| file_version(&path_buf));
+            let id = unique_custom_id(&apps, &slug(&candidate.name));
+            apps.push(CustomAppRecord {
+                id,
+                name: candidate.name.clone(),
+                path: path.to_string(),
+                args: String::new(),
+                icon,
+                accent,
+                section: section.clone(),
+                catalog_id: None,
+                artcraft_id: Some(candidate.id.clone()),
+                version,
+                origin: Some("artcraft".to_string()),
+            });
+            imported += 1;
+        }
+        state::save_custom_apps(&state.paths, &apps)?;
+    }
+    if imported == 0 {
+        return Err(
+            "No se importó ninguna app (ya estaban añadidas o no se localizó su ejecutable)."
+                .to_string(),
+        );
+    }
+    state::emit_snapshot(&app);
+    state::build_snapshot(&app)
+}
+
+#[tauri::command]
+pub fn create_section(
+    app: AppHandle,
+    id: String,
+    name: String,
+    app_id: Option<String>,
+) -> Result<Snapshot, String> {
+    let id = id.trim().to_string();
+    let name: String = name.trim().chars().take(40).collect();
+    if id.is_empty() || name.is_empty() {
+        return Err("La sección necesita un nombre.".to_string());
+    }
+    let section = {
+        let state = app.state::<AppState>();
+        let settings_snapshot = {
+            let mut settings = state.settings.lock().unwrap();
+            if !settings.app_sections.iter().any(|section| section.id == id) {
+                settings.app_sections.push(crate::model::AppSection {
+                    id: id.clone(),
+                    name,
+                });
+            }
+            settings.clone()
+        };
+        state::save_settings(&state.paths, &settings_snapshot)?;
+        id
+    };
+    if let Some(app_id) = app_id {
+        let state = app.state::<AppState>();
+        let mut apps = state.custom_apps.lock().unwrap();
+        if let Some(record) = apps.iter_mut().find(|record| record.id == app_id) {
+            record.section = Some(section);
+        }
+        state::save_custom_apps(&state.paths, &apps)?;
+    }
+    state::emit_snapshot(&app);
+    state::build_snapshot(&app)
+}
+
+#[tauri::command]
+pub fn update_custom_app(app: AppHandle, id: String) -> Result<JobInfo, String> {
+    let (record, catalog, artcraft_catalog) = {
+        let state = app.state::<AppState>();
+        let record = state
+            .custom_apps
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|record| record.id == id)
+            .cloned()
+            .ok_or_else(|| format!("{id} no está añadida."))?;
+        let catalog = state.catalog.read().unwrap().catalog.clone();
+        let artcraft_catalog = state.artcraft_catalog.lock().unwrap().clone();
+        (record, catalog, artcraft_catalog)
+    };
+    let resolved = crate::updates::resolve(&record, &catalog, artcraft_catalog.as_ref());
+
+    if let Some(artcraft_id) = record.artcraft_id.clone() {
+        let catalog = artcraft_catalog
+            .ok_or_else(|| "No se pudo leer el catálogo de ArtCraft.".to_string())?;
+        let entry = catalog
+            .app(&artcraft_id)
+            .ok_or_else(|| "Esa app ya no está en el catálogo de ArtCraft.".to_string())?
+            .clone();
+        let url = entry
+            .msi_url
+            .ok_or_else(|| "ArtCraft no publica un instalador MSI para esta app.".to_string())?;
+        let sha = entry.msi_sha256.ok_or_else(|| {
+            "El catálogo de ArtCraft no incluye el SHA-256 del instalador.".to_string()
+        })?;
+        if !resolved.update_available {
+            return Err(format!("{} ya está en la última versión.", record.name));
+        }
+        let job_id = format!("artcraft-{}-{}", record.id, util::now_ms());
+        let info = JobInfo::new(job_id.clone(), artcraft_id, record.name.clone(), "update");
+        let cancel = Arc::new(AtomicBool::new(false));
+        {
+            let state = app.state::<AppState>();
+            state.jobs.lock().unwrap().insert(
+                job_id.clone(),
+                Job {
+                    info: info.clone(),
+                    cancel: cancel.clone(),
+                },
+            );
+        }
+        let task_app = app.clone();
+        let record_id = record.id.clone();
+        std::thread::spawn(move || {
+            run_artcraft_update(task_app, job_id, record_id, entry.latest, url, sha, cancel);
+        });
+        return Ok(info);
+    }
+
+    let catalog_id = resolved
+        .catalog_id
+        .clone()
+        .ok_or_else(|| "No hay una fuente de actualización para esta app.".to_string())?;
+    {
+        let state = app.state::<AppState>();
+        let mut apps = state.custom_apps.lock().unwrap();
+        if let Some(record) = apps.iter_mut().find(|record| record.id == id) {
+            record.catalog_id = Some(catalog_id.clone());
+        }
+        state::save_custom_apps(&state.paths, &apps)?;
+    }
+    let installed = infernal_hub::scan_installed(&app.state::<AppState>().paths.apps)
+        .unwrap_or_default()
+        .into_iter()
+        .find(|installed| installed.id == catalog_id);
+    let kind = if installed.is_some() {
+        "update"
+    } else {
+        "install"
+    };
+    begin_install(&app, &catalog_id, kind)
+}
+
+#[cfg(target_os = "windows")]
+fn run_msi(msi: &std::path::Path, folder: Option<&str>) -> Result<(), String> {
+    use windows::core::PCWSTR;
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject, INFINITE};
+    use windows::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW};
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+    let parameters = match folder {
+        Some(folder) => format!(
+            "/i \"{}\" /qn /norestart INSTALLFOLDER=\"{}\"",
+            msi.display(),
+            folder
+        ),
+        None => format!("/i \"{}\" /qn /norestart", msi.display()),
+    };
+    let file: Vec<u16> = "msiexec.exe"
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    let verb: Vec<u16> = "runas".encode_utf16().chain(std::iter::once(0)).collect();
+    let params: Vec<u16> = parameters
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    let mut info = SHELLEXECUTEINFOW {
+        cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
+        fMask: SEE_MASK_NOCLOSEPROCESS,
+        lpVerb: PCWSTR(verb.as_ptr()),
+        lpFile: PCWSTR(file.as_ptr()),
+        lpParameters: PCWSTR(params.as_ptr()),
+        nShow: SW_SHOWNORMAL.0,
+        ..Default::default()
+    };
+    unsafe { ShellExecuteExW(&mut info) }
+        .map_err(|error| format!("No se pudo iniciar el instalador de Windows: {error}"))?;
+    let handle = info.hProcess;
+    if handle.is_invalid() {
+        return Err("El instalador no devolvió un proceso.".to_string());
+    }
+    unsafe {
+        let _ = WaitForSingleObject(handle, INFINITE);
+    }
+    let mut code = 1u32;
+    let ok = unsafe { GetExitCodeProcess(handle, &mut code) };
+    unsafe {
+        let _ = CloseHandle(handle);
+    }
+    if ok.is_err() {
+        return Err("No se pudo leer el resultado del instalador.".to_string());
+    }
+    if code == 0 || code == 3010 {
+        Ok(())
+    } else {
+        Err(format!(
+            "Windows no pudo instalar la actualización (código {code}). Prueba desde ArtCraft."
+        ))
+    }
+}
+
+fn run_artcraft_update(
+    app: AppHandle,
+    job_id: String,
+    record_id: String,
+    latest: String,
+    url: String,
+    sha256: String,
+    cancel: Arc<AtomicBool>,
+) {
+    let state = app.state::<AppState>();
+    let _guard = state.write_lock.lock().unwrap();
+    let record = state
+        .custom_apps
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|record| record.id == record_id)
+        .cloned();
+    let Some(record) = record else {
+        finish_job(
+            &app,
+            &job_id,
+            false,
+            "error",
+            Some("La app ya no existe.".to_string()),
+        );
+        return;
+    };
+    let dest = state
+        .paths
+        .downloads
+        .join(format!("artcraft-{}-{latest}.msi", record.id));
+    let _ = std::fs::remove_file(&dest);
+    state::update_job(&app, &job_id, |info| {
+        info.phase = "download".to_string();
+    });
+    let asset = PlatformAsset {
+        url,
+        sha256,
+        size: 0,
+    };
+    let mut last_emit = Instant::now() - Duration::from_secs(5);
+    let downloaded = infernal_hub::download_asset_with_progress(
+        &asset,
+        &dest,
+        Some(&cancel),
+        |received, total| {
+            if last_emit.elapsed() >= Duration::from_millis(180) || (total > 0 && received >= total)
+            {
+                last_emit = Instant::now();
+                state::update_job(&app, &job_id, |info| {
+                    info.phase = "download".to_string();
+                    info.set_progress(received, total);
+                });
+            }
+        },
+    );
+    if let Err(error) = downloaded {
+        let _ = std::fs::remove_file(&dest);
+        let phase = if cancel.load(Ordering::Relaxed) {
+            "cancelled"
+        } else {
+            "error"
+        };
+        finish_job(
+            &app,
+            &job_id,
+            false,
+            phase,
+            if phase == "error" {
+                Some(format!("La descarga falló: {error}"))
+            } else {
+                None
+            },
+        );
+        state::emit_snapshot(&app);
+        return;
+    }
+    state::update_job(&app, &job_id, |info| {
+        info.phase = "publish".to_string();
+        info.percent = 100.0;
+    });
+    let install_folder = std::path::Path::new(&record.path)
+        .parent()
+        .map(|path| path.to_string_lossy().to_string());
+    let status = run_msi(&dest, install_folder.as_deref());
+    let _ = std::fs::remove_file(&dest);
+    match status {
+        Ok(()) => {
+            let version = file_version(std::path::Path::new(&record.path)).unwrap_or(latest);
+            {
+                let mut apps = state.custom_apps.lock().unwrap();
+                if let Some(record) = apps.iter_mut().find(|record| record.id == record_id) {
+                    record.version = Some(version.clone());
+                }
+                let _ = state::save_custom_apps(&state.paths, &apps);
+            }
+            state.add_notification(Notification::new(
+                format!("{} {}", record.name, version),
+                "Actualizada desde ArtCraft.",
+                "install",
+            ));
+            state.paths.log(
+                "INFO",
+                &format!("actualizada app de ArtCraft {} a {version}", record.id),
+            );
+            finish_job(&app, &job_id, true, "done", None);
+        }
+        Err(error) => {
+            finish_job(&app, &job_id, false, "error", Some(error));
+        }
+    }
+    state::emit_snapshot(&app);
 }
 
 #[tauri::command]
@@ -836,91 +1239,6 @@ fn update_notifications(
     state::save_notifications(&state.paths, &list)?;
     state::emit_snapshot(app);
     state::build_snapshot(app)
-}
-
-#[tauri::command]
-pub async fn artcraft_detect(
-    app: AppHandle,
-    force: Option<bool>,
-) -> Result<ArtCraftSnapshot, String> {
-    let force = force.unwrap_or(false);
-    tauri::async_runtime::spawn_blocking(move || crate::artcraft::ensure(&app, force))
-        .await
-        .map_err(|error| error.to_string())
-}
-
-#[tauri::command]
-pub fn artcraft_launch(app: AppHandle) -> Result<(), String> {
-    crate::artcraft::launch(&app)
-}
-
-#[tauri::command]
-pub fn artcraft_open_app(app: AppHandle, app_id: String) -> Result<(), String> {
-    crate::artcraft::open_app(&app, &app_id)
-}
-
-#[tauri::command]
-pub fn artcraft_open_folder(app: AppHandle) -> Result<(), String> {
-    crate::artcraft::open_folder(&app)
-}
-
-#[tauri::command]
-pub fn artcraft_set_launcher_path(
-    app: AppHandle,
-    path: Option<String>,
-) -> Result<ArtCraftSnapshot, String> {
-    crate::artcraft::set_launcher_path(&app, path)
-}
-
-#[tauri::command]
-pub fn artcraft_embed(app: AppHandle, bounds: [f64; 4]) -> Result<bool, String> {
-    #[cfg(target_os = "windows")]
-    {
-        crate::embed::attach(&app, physical(bounds))?;
-        Ok(true)
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        let _ = (app, bounds);
-        Err("El modo embebido solo está disponible en Windows.".to_string())
-    }
-}
-
-#[tauri::command]
-pub fn artcraft_embed_resize(app: AppHandle, bounds: [f64; 4]) -> Result<(), String> {
-    #[cfg(target_os = "windows")]
-    {
-        crate::embed::resize(&app, physical(bounds))
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        let _ = (app, bounds);
-        Err("El modo embebido solo está disponible en Windows.".to_string())
-    }
-}
-
-#[tauri::command]
-pub fn artcraft_embed_exit(app: AppHandle) -> Result<(), String> {
-    #[cfg(target_os = "windows")]
-    {
-        crate::embed::detach(&app);
-        Ok(())
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        let _ = app;
-        Err("El modo embebido solo está disponible en Windows.".to_string())
-    }
-}
-
-#[cfg(target_os = "windows")]
-fn physical(bounds: [f64; 4]) -> (i32, i32, i32, i32) {
-    (
-        bounds[0].round() as i32,
-        bounds[1].round() as i32,
-        bounds[2].round().max(0.0) as i32,
-        bounds[3].round().max(0.0) as i32,
-    )
 }
 
 const SELF_UPDATE_REPO: &str = "Infernalcorp/infernal-studio";
@@ -1251,7 +1569,6 @@ pub fn export_diagnostics(app: AppHandle) -> Result<String, String> {
         "sources": snapshot.sources,
         "source_errors": snapshot.source_errors,
         "catalog_checked_at": snapshot.checked_at,
-        "artcraft": snapshot.artcraft,
         "log_tail": tail,
     });
     let path = state
@@ -1487,6 +1804,12 @@ fn run_install(
         Ok(installed) => {
             prune_versions(&state.paths, &manifest.id, keep_versions);
             let _ = write_app_shortcuts(&app, &manifest.id, false);
+            relink_custom_app(
+                &app,
+                &manifest.id,
+                &installed.path.to_string_lossy(),
+                &manifest.version,
+            );
             state.paths.log(
                 "INFO",
                 &format!(
@@ -1531,6 +1854,23 @@ fn finish_job(app: &AppHandle, job_id: &str, success: bool, phase: &str, error: 
             info.percent = 100.0;
         }
     });
+}
+
+fn relink_custom_app(app: &AppHandle, catalog_id: &str, path: &str, version: &str) {
+    let state = app.state::<AppState>();
+    let mut apps = state.custom_apps.lock().unwrap();
+    let mut changed = false;
+    for record in apps.iter_mut() {
+        if record.catalog_id.as_deref() == Some(catalog_id) {
+            record.path = path.to_string();
+            record.version = Some(version.to_string());
+            record.origin = Some("catalog".to_string());
+            changed = true;
+        }
+    }
+    if changed {
+        let _ = state::save_custom_apps(&state.paths, &apps);
+    }
 }
 
 fn prune_versions(paths: &crate::paths::AppPaths, id: &str, keep: usize) {
@@ -1581,9 +1921,8 @@ mod tests {
     }
 
     #[test]
-    fn sanitizes_tabs_and_sections() {
+    fn sanitizes_sections() {
         let mut settings = Settings {
-            tab_order: vec!["apps".into(), "apps".into(), "otro".into()],
             app_sections: vec![
                 crate::model::AppSection {
                     id: "a".into(),
@@ -1605,7 +1944,6 @@ mod tests {
             ..Settings::default()
         };
         sanitize_settings(&mut settings);
-        assert_eq!(settings.tab_order, vec!["apps", "infernal", "artcraft"]);
         assert_eq!(settings.app_sections.len(), 2);
         assert_eq!(settings.app_sections[0].id, "a");
         assert_eq!(settings.app_sections[1].id, "b");
@@ -1615,7 +1953,7 @@ mod tests {
     #[test]
     fn old_settings_gain_new_fields() {
         let settings: Settings = serde_json::from_str(r#"{"auto_check": true}"#).unwrap();
-        assert_eq!(settings.tab_order.len(), 3);
+        assert!(settings.app_colors);
         assert!(settings.app_sections.is_empty());
     }
 }

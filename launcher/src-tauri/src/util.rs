@@ -71,34 +71,6 @@ pub fn is_pid_running(pid: u32) -> bool {
     }
 }
 
-/// Nombres de imagen en ejecución, en minúsculas.
-pub fn running_images() -> Vec<String> {
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        let output = Command::new("tasklist")
-            .args(["/FO", "CSV", "/NH"])
-            .stdin(Stdio::null())
-            .stderr(Stdio::null())
-            .creation_flags(CREATE_NO_WINDOW)
-            .output();
-        let Ok(output) = output else {
-            return Vec::new();
-        };
-        let text = String::from_utf8_lossy(&output.stdout);
-        text.lines()
-            .filter_map(|line| line.split("\",\"").next())
-            .map(|name| name.trim_matches('"').to_ascii_lowercase())
-            .filter(|name| !name.is_empty())
-            .collect()
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        Vec::new()
-    }
-}
-
 /// Abre un archivo, carpeta o URL con la aplicación predeterminada.
 pub fn open_external(target: &str) -> std::io::Result<()> {
     #[cfg(target_os = "windows")]
@@ -139,24 +111,6 @@ pub fn open_folder(path: &Path) -> std::io::Result<()> {
     }
 }
 
-/// Lanza un ejecutable GUI sin consola y con su carpeta como directorio actual.
-pub fn spawn_executable(path: &Path) -> std::io::Result<std::process::Child> {
-    let working_dir = path.parent().unwrap_or_else(|| Path::new("."));
-    let mut command = Command::new(path);
-    command.current_dir(working_dir);
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        command.creation_flags(CREATE_NO_WINDOW);
-    }
-    command
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-}
-
 pub fn kill_pid(pid: u32) -> std::io::Result<()> {
     #[cfg(target_os = "windows")]
     {
@@ -189,11 +143,4 @@ pub fn kill_pid(pid: u32) -> std::io::Result<()> {
 pub fn valid_http_url(url: &str) -> bool {
     (url.starts_with("https://") || url.starts_with("http://"))
         && !url.contains(char::is_whitespace)
-}
-
-pub fn file_name_of(path: &str) -> String {
-    Path::new(path)
-        .file_name()
-        .map(|name| name.to_string_lossy().to_ascii_lowercase())
-        .unwrap_or_default()
 }

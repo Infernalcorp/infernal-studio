@@ -58,14 +58,6 @@ pub struct AppSection {
     pub name: String,
 }
 
-pub fn default_tab_order() -> Vec<String> {
-    vec![
-        "infernal".to_string(),
-        "artcraft".to_string(),
-        "apps".to_string(),
-    ]
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -76,7 +68,6 @@ pub struct Settings {
     pub reduce_motion: bool,
     pub view_mode: String,
     pub sort: String,
-    pub artcraft_launcher: Option<String>,
     pub close_to_tray: bool,
     pub notifications: bool,
     pub auto_check_updates: bool,
@@ -84,7 +75,7 @@ pub struct Settings {
     pub update_remind_version: Option<String>,
     pub create_shortcuts: bool,
     pub onboarded: bool,
-    pub tab_order: Vec<String>,
+    pub app_colors: bool,
     pub app_sections: Vec<AppSection>,
 }
 
@@ -98,7 +89,6 @@ impl Default for Settings {
             reduce_motion: false,
             view_mode: "grid".to_string(),
             sort: "name".to_string(),
-            artcraft_launcher: None,
             close_to_tray: true,
             notifications: true,
             auto_check_updates: true,
@@ -106,7 +96,7 @@ impl Default for Settings {
             update_remind_version: None,
             create_shortcuts: true,
             onboarded: false,
-            tab_order: default_tab_order(),
+            app_colors: true,
             app_sections: Vec::new(),
         }
     }
@@ -231,26 +221,6 @@ pub struct InstalledInfo {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ArtCraftApp {
-    pub id: String,
-    pub name: String,
-    pub version: String,
-    pub path: String,
-    pub running: bool,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ArtCraftSnapshot {
-    pub installed: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub launcher: Option<String>,
-    pub apps: Vec<ArtCraftApp>,
-    pub checked_at: u64,
-    pub source: String,
-    pub note: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CustomAppRecord {
     pub id: String,
     pub name: String,
@@ -263,6 +233,18 @@ pub struct CustomAppRecord {
     pub accent: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub section: Option<String>,
+    /// Id de la app del catálogo con la que se emparejó (actualizaciones).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub catalog_id: Option<String>,
+    /// Id de la app en el catálogo oficial de ArtCraft.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub artcraft_id: Option<String>,
+    /// Versión instalada detectada (recursos del exe o MSI).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    /// Origen de la app: `artcraft`, `catalog` o `local`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -278,6 +260,33 @@ pub struct CustomAppInfo {
     pub accent: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub section: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub catalog_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub artcraft_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub latest: Option<String>,
+    pub update_available: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub update_source: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ArtCraftCandidate {
+    pub id: String,
+    pub name: String,
+    pub version: Option<String>,
+    pub latest: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    pub installed: bool,
+    pub update_available: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub website: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -297,7 +306,6 @@ pub struct Snapshot {
     pub jobs: Vec<JobInfo>,
     pub running: Vec<String>,
     pub custom_apps: Vec<CustomAppInfo>,
-    pub artcraft: ArtCraftSnapshot,
     pub data_dir: String,
     pub logs_dir: String,
 }

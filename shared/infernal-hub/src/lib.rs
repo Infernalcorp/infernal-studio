@@ -222,7 +222,7 @@ where
                 break;
             }
             downloaded += read as u64;
-            if downloaded > declared {
+            if declared > 0 && downloaded > declared {
                 return Err(HubError::TooLarge);
             }
             file.write_all(&buffer[..read])?;
@@ -238,7 +238,7 @@ where
         return Err(error);
     }
 
-    if downloaded != declared {
+    if declared > 0 && downloaded != declared {
         drop(file);
         let _ = fs::remove_file(dest);
         return Err(HubError::TooLarge);

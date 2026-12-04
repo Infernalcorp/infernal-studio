@@ -42,19 +42,20 @@ await invoke('uninstall_app', { id: 'ascii-video', version: null });
 - Abrir el `.lnk` lanza la app (el log muestra `lanzada ascii-video`).
 - `uninstall_app` borra la versión instalada y ambos accesos.
 
-## Comprobaciones de la iteración 0.6
+## Comprobaciones de la iteración 0.7
 
-- `save_settings` acepta `app_sections` y `tab_order`; al eliminar una sección,
-  las apps afectadas vuelven a `section: null` (GENERAL).
-- `add_custom_app` devuelve `icon` como data URL PNG y `accent` como color
-  hexadecimal; la tarjeta los pinta al pasar el cursor.
-- Arrastrar una pestaña actualiza `tab_order`; el backend elimina duplicados y
-  valores desconocidos.
-- `artcraft_embed` reparenta la ventana de ArtCraft (el padre Win32 es el HWND
-  del launcher) y `artcraft_embed_exit` la devuelve a su tamaño y posición
-  originales.
-- Cambiar de pestaña mientras está embebido desacopla la ventana sin dejar
-  procesos huérfanos.
+- Solo hay dos pestañas: INFERNAL y MIS APPS; no existe la pestaña ARTCRAFT.
+- `add_custom_app` devuelve `icon`, `accent`, `version` y `catalog_id` cuando el
+  ejecutable coincide con una app del catálogo.
+- Arrastrar una tarjeta a una sección actualiza `section`; soltarla en la zona
+  de creación crea una sección nueva con la app dentro.
+- `artcraft_candidates` lee el catálogo oficial, localiza las apps instaladas y
+  devuelve `version`, `latest` y `update_available`.
+- `import_artcraft_apps` crea la ficha con `artcraft_id` y `origin: artcraft`.
+- `update_custom_app` encola una actualización: MSI para ArtCraft o el flujo del
+  catálogo para apps vinculadas.
+- Con `app_colors = false`, la tarjeta no lleva `tinted` ni `--accent`; el hover
+  conserva la iluminación blanca y el icono sigue en escala de grises.
 
 ## Limpieza
 

@@ -1,17 +1,19 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod artcraft;
 mod catalog;
 mod commands;
 mod model;
 mod paths;
 mod state;
+mod updates;
 mod util;
 
 #[cfg(target_os = "windows")]
 mod appicon;
 #[cfg(target_os = "windows")]
-mod embed;
+mod artcraft_catalog;
+#[cfg(target_os = "windows")]
+mod fileinfo;
 
 use tauri::menu::MenuBuilder;
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -76,7 +78,7 @@ fn build_tray(app: &mut tauri::App) -> tauri::Result<()> {
 }
 
 fn main() {
-    let app = tauri::Builder::default()
+    tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             show_window(app);
             if let Some(id) = commands::launch_arg_from(&args) {
@@ -156,6 +158,10 @@ fn main() {
             commands::pick_executable,
             commands::add_custom_app,
             commands::set_custom_app_section,
+            commands::create_section,
+            commands::update_custom_app,
+            commands::artcraft_candidates,
+            commands::import_artcraft_apps,
             commands::remove_custom_app,
             commands::launch_custom_app,
             commands::close_custom_app,
@@ -164,14 +170,6 @@ fn main() {
             commands::mark_notifications_read,
             commands::mark_all_notifications_read,
             commands::clear_notifications,
-            commands::artcraft_detect,
-            commands::artcraft_launch,
-            commands::artcraft_open_app,
-            commands::artcraft_open_folder,
-            commands::artcraft_set_launcher_path,
-            commands::artcraft_embed,
-            commands::artcraft_embed_resize,
-            commands::artcraft_embed_exit,
             commands::check_self_update,
             commands::download_self_update,
             commands::install_self_update,
@@ -180,16 +178,6 @@ fn main() {
             commands::window_toggle_maximize,
             commands::window_close,
         ])
-        .build(tauri::generate_context!())
+        .run(tauri::generate_context!())
         .expect("error al iniciar Infernal Studio");
-
-    app.run(|handle, event| {
-        if matches!(
-            event,
-            tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit
-        ) {
-            #[cfg(target_os = "windows")]
-            embed::detach(handle);
-        }
-    });
 }
