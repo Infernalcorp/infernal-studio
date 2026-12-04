@@ -1,0 +1,137 @@
+name: Release ASCII Studio
+
+on:
+  push:
+    tags:
+      - "ascii-studio-v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión X.Y.Z"
+        required: true
+        default: "3.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            apps/ascii-studio/ui
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Trunk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: trunk
+
+      - name: Check UI
+        working-directory: apps/ascii-studio/ui
+        run: |
+          cargo clippy --target wasm32-unknown-unknown -- -D warnings
+          trunk build --release
+
+      - name: Build installer
+        working-directory: apps/ascii-studio
+        run: npx --yes @tauri-apps/cli@2 build
+
+      - name: Package portable ZIP
+        shell: pwsh
+        run: |
+          $ref = "${{ github.ref_name }}"
+          if ($ref -like "ascii-studio-v*") {
+            $version = $ref.Substring(14)
+          } else {
+            $version = "${{ inputs.version }}"
+          }
+          $name = "ASCIIStudio-$version-windows-x64"
+          New-Item -ItemType Directory -Force -Path "dist/$name" | Out-Null
+
+          $exe = Get-ChildItem -Path "target/release/ascii-studio.exe" -ErrorAction SilentlyContinue
+          if (-not $exe) { $exe = Get-ChildItem -Path "apps/ascii-studio/src-tauri/target/release/ascii-studio.exe" -ErrorAction SilentlyContinue }
+          if (-not $exe) { throw "No se encontró ascii-studio.exe" }
+
+          Copy-Item $exe.FullName "dist/$name/ascii-studio.exe"
+          Copy-Item "apps/ascii-studio/README.md" "dist/$name/README.md"
+          Copy-Item "LICENSE" "dist/$name/LICENSE"
+          Compress-Archive -Path "dist/$name" -DestinationPath "dist/$name.zip" -CompressionLevel Optimal
+
+          $bundle = "target/release/bundle/nsis"
+          if (-not (Test-Path $bundle)) { $bundle = "apps/ascii-studio/src-tauri/target/release/bundle/nsis" }
+          if (Test-Path $bundle) { Get-ChildItem -Path $bundle -Filter *.exe | Copy-Item -Destination dist }
+
+          Get-ChildItem dist -File | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)" | Out-File -Append -Encoding ascii "dist/SHA256SUMS.txt"
+          }
+          Get-ChildItem dist | Format-Table Name, Length
+          "ZIP_NAME=$name.zip" >> $env:GITHUB_ENV
+          "APP_VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          body: |
+            ## ASCII Studio ${{ github.ref_name }}
+
+            Editor profesional de imagen en arte ASCII: motor shape-match
+            calibrado, capas, selección por objeto, quitar fondo y exportación
+            a PNG, SVG, HTML y ANSI.
+
+            ### Novedades 3.0.0
+            - Shell de edición tipo suite gráfica: menús, herramientas y paneles.
+            - Motor shape-match con rampas medidas sobre la fuente real.
+            - Selección inteligente, quitar fondo y capas con mezclas.
+            - Exportación PNG/TXT/HTML/SVG/ANSI y proyecto `.ascs.json`.
+            - Guardado nativo en Windows y app de escritorio Tauri.
+
+            El ZIP portable se instala desde el launcher de Infernal Studio.
+            Verifica la descarga con `SHA256SUMS.txt`.
+          files: dist/*
+          fail_on_unmatched_files: true
+
+      # Requiere un secret CATALOG_TOKEN (PAT con contents:write).
+      - name: Update catalog
+        shell: pwsh
+        env:
+          CATALOG_TOKEN: ${{ secrets.CATALOG_TOKEN }}
+        run: |
+          if (-not $env:CATALOG_TOKEN) {
+            Write-Host "CATALOG_TOKEN no configurado; se omite la actualización del catálogo."
+            exit 0
+          }
+          git clone "https://x-access-token:$env:CATALOG_TOKEN@github.com/Infernalcorp/infernal-studio.git" catalog-repo
+          cd catalog-repo
+          git config user.name "Infernal Bot"
+          git config user.email "bot@infernal.studio"
+          cargo run -p infernal-cli -- catalog add `
+            --catalog catalog/catalog.json `
+            --id ascii-studio `
+            --name "ASCII Studio" `
+            --version "$env:APP_VERSION" `
+            --description "Editor profesional de imagen en arte ASCII con capas, selección inteligente y exportación." `
+            --subtitle "IMAGEN A ASCII" `
+            --repo "https://github.com/Infernalcorp/infernal-studio" `
+            --entrypoint "ascii-studio.exe" `
+            --icon "image" `
+            --zip "../dist/$env:ZIP_NAME" `
+            --url "https://github.com/Infernalcorp/infernal-studio/releases/download/${{ github.ref_name }}/$env:ZIP_NAME" `
+            --logo-file "assets/logos/ascii-studio.txt" `
+            --changelog "Primera edición del editor de imagen: shape match, capas, selecciones y exportación."
+          git add catalog/catalog.json
+          git commit -m "catalog: ASCII Studio $env:APP_VERSION"
+          git push

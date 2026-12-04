@@ -35,6 +35,10 @@ abrirla.
 La pestaña **INFERNAL** muestra únicamente las apps publicadas por Infernal
 Studio (como ASCII Video Studio); tus apps viven en MIS APPS, sin mezclarse.
 
+La suite incluye **ASCII Studio 3.0**, un editor profesional de imagen en arte
+ASCII con motor shape-match, capas, selecciones inteligentes y exportación para
+terminal, web e impresión. Se instala y actualiza desde este mismo launcher.
+
 ## Capturas
 
 | Vista principal | MIS APPS | Aviso de versión |
@@ -175,6 +179,10 @@ mismos assets.
 launcher/
   src-tauri/           Backend Tauri: estado, catálogo, hub, comandos y versiones
   ui/                  Interfaz Leptos (CSR → WASM), iconos y sistema visual
+apps/
+  ascii-studio/        Editor de imagen ASCII (Tauri + Leptos + motor Rust)
+    ui/                Interfaz y motor wasm
+    src-tauri/         Shell de escritorio y guardado nativo
 shared/
   infernal-protocol    Contrato del catálogo y manifiestos (sin Tauri)
   infernal-hub         Descarga, verificación, instalación y desinstalación

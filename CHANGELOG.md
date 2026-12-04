@@ -3,6 +3,26 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/);
 el proyecto usa SemVer.
 
+## [3.0.0] — 2026-12-04
+
+### Añadido
+
+- **ASCII Studio 3.0**, editor profesional de imagen en arte ASCII en Rust +
+  Leptos sobre Canvas2D, empaquetado con Tauri para Windows.
+- Shell de edición con menús, barra de opciones contextual, caja de herramientas,
+  reglas, zoom/pan, pestañas y paneles de capas, ajustes, historial y export.
+- Motor calibrado: máscaras de glifos medidas sobre la fuente, shape match por
+  correlación, tonos, bloques 2×2, braille 2×4, bordes Sobel y dithering.
+- Selección rectangular, lazo, varita mágica, selección de objeto, feather,
+  quitar fondo y seleccionar fondo.
+- Capas con visibilidad, bloqueo, opacidad, siete mezclas, duplicar, fusionar y
+  aplanar.
+- Herramientas de lápiz, borrador, relleno, degradado, texto, formas, cuentagotas,
+  mano y zoom, con atajos.
+- Exportación PNG (1×–6×), TXT, HTML, SVG, ANSI y proyecto `.ascs.json`, con
+  guardado nativo en Windows.
+- Workflow `release-ascii-studio.yml` y entrada en el catálogo del launcher.
+
 ## [0.8.0] — 2026-12-04
 
 ### Cambiado

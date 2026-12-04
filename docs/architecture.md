@@ -108,6 +108,17 @@ lock de escritura.
 - Las apps que coinciden con un catálogo de Infernal Studio o del usuario sí se
   actualizan desde el launcher con el flujo normal.
 
+## ASCII Studio
+
+- Vive en `apps/ascii-studio`: UI Leptos (CSR → WASM) y shell Tauri propio.
+- El motor completo está en el frontend Rust: glifos medidos con la fuente real,
+  conversión shape-match/tonos/bloques/braille/bordes, capas, selecciones e
+  historial. La UI solo dibuja con Canvas2D y traduce gestos.
+- El documento `.ascs.json` guarda celdas, capas, selección y ajustes; los
+  exportadores producen PNG, TXT, HTML, SVG y ANSI sin backend.
+- El único comando Tauri es `save_export`: recibe el archivo en base64 y usa el
+  diálogo nativo de Windows. En el navegador se descarga con un `blob:` URL.
+
 ## Seguridad
 
 - Solo se aceptan URLs `https://` en fuentes, assets y enlaces externos.

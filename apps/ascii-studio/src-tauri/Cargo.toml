@@ -1,0 +1,19 @@
+[package]
+name = "ascii-studio"
+version = "3.0.0"
+edition = "2021"
+description = "ASCII Studio 3.0 — editor profesional de arte ASCII"
+authors = ["Infernal Studio"]
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+rfd = "0.15"

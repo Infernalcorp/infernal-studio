@@ -78,9 +78,13 @@
 - [ ] Script E2E automatizado.
 - [ ] Sustituir PyQt6 (GPL) por PySide6 (LGPL) o completar el port Rust.
 
-## Fase 8 — ASCII Video Studio nativo (Rust)
+## Fase 8 — ASCII Studio nativo (Rust)
 
-- [ ] Motor completo en Rust (decode, segmentación, render, export MP4).
-- [ ] UI Tauri v2 + Leptos con identidad visual de Infernal Studio.
-- [ ] Paridad de features y atajos.
-- [ ] Release portable para el catálogo, firmada cuando haya presupuesto.
+- [x] Editor Tauri v2 + Leptos con shell profesional, capas, herramientas y paneles.
+- [x] Motor calibrado: shape match, tonos, bloques, braille, bordes y dithering.
+- [x] Selección rectangular, lazo, varita, objeto, feather y quitar fondo.
+- [x] Exportación PNG/TXT/HTML/SVG/ANSI y proyecto `.ascs.json`.
+- [x] Guardado nativo, icono propio y release 3.0.0 para el catálogo.
+- [ ] Vídeo: decodificación ffmpeg, timeline, keyframes y export MP4/GIF/WebM.
+- [ ] Editor de glifos y efectos no destructivos.
+- [ ] Port completo del motor Python y paridad de presets.
