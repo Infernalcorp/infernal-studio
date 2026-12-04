@@ -37,7 +37,7 @@
     "active": true,
     "targets": ["nsis"],
     "icon": ["icons/icon.ico"],
-    "category": "Graphics",
+    "category": "GraphicsAndDesign",
     "shortDescription": "Editor profesional de imagen en arte ASCII",
     "longDescription": "ASCII Studio convierte imagen en arte ASCII editable: motor shape-match calibrado, capas, selección por objeto, quitar fondo y exportación a PNG, SVG, HTML y ANSI.",
     "windows": {
