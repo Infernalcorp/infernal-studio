@@ -158,6 +158,9 @@ fn detect(manual_launcher: Option<&str>) -> ArtCraftSnapshot {
         if is_installer(&file_name) {
             continue;
         }
+        if file_name.to_ascii_lowercase().contains("craft-ai-mcp") {
+            continue;
+        }
         let lower = key.as_str();
         let (display, version) = versions
             .get(lower)

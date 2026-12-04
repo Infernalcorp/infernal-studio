@@ -39,6 +39,9 @@ pub struct AppState {
     pub notifications: Mutex<Vec<Notification>>,
     pub artcraft: Mutex<Option<crate::model::ArtCraftSnapshot>>,
     pub custom_apps: Mutex<Vec<CustomAppRecord>>,
+    /// Ventana de ArtCraft reparentada dentro del launcher (solo Windows).
+    #[cfg(target_os = "windows")]
+    pub embedded: Mutex<Option<crate::embed::Embedded>>,
     /// Serializa las escrituras de instalación (una descarga/instalación a la vez).
     pub write_lock: Mutex<()>,
 }
@@ -48,7 +51,12 @@ impl AppState {
         let settings = load_settings(&paths);
         let notifications = load_notifications(&paths);
         let (catalog, checked_at, etags) = load_catalog_cache(&paths);
-        let custom_apps = read_json(&paths.custom_apps_file()).unwrap_or_default();
+        let mut custom_apps: Vec<CustomAppRecord> =
+            read_json(&paths.custom_apps_file()).unwrap_or_default();
+        #[cfg(target_os = "windows")]
+        if crate::appicon::hydrate(&mut custom_apps) {
+            let _ = save_custom_apps(&paths, &custom_apps);
+        }
         Self {
             paths,
             settings: Mutex::new(settings),
@@ -65,6 +73,8 @@ impl AppState {
             notifications: Mutex::new(notifications),
             artcraft: Mutex::new(None),
             custom_apps: Mutex::new(custom_apps),
+            #[cfg(target_os = "windows")]
+            embedded: Mutex::new(None),
             write_lock: Mutex::new(()),
         }
     }
@@ -223,6 +233,9 @@ pub fn build_snapshot(app: &AppHandle) -> Result<Snapshot, String> {
             path: app.path.clone(),
             args: app.args.clone(),
             running: running.contains(&format!("custom:{}", app.id)),
+            icon: app.icon.clone(),
+            accent: app.accent.clone(),
+            section: app.section.clone(),
         })
         .collect::<Vec<_>>();
 

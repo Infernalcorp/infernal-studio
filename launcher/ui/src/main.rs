@@ -28,7 +28,6 @@ fn App() -> impl IntoView {
     let (confirm, set_confirm) = create_signal(None::<ctx::Confirm>);
     let (refreshing, set_refreshing) = create_signal(false);
     let (self_update, set_self_update) = create_signal(None::<models::SelfUpdateInfo>);
-    let (update_progress, set_update_progress) = create_signal(None::<models::SelfUpdateProgress>);
     let (busy, set_busy) = create_signal(None::<ctx::Busy>);
 
     let (query, set_query) = create_signal(String::new());
@@ -55,8 +54,6 @@ fn App() -> impl IntoView {
         set_refreshing,
         self_update,
         set_self_update,
-        update_progress,
-        set_update_progress,
         busy,
         set_busy,
     };
@@ -116,13 +113,6 @@ fn App() -> impl IntoView {
                     }
                 }
             });
-        }
-    });
-
-    api::on_event("selfupdate://progress", move |payload| {
-        if let Ok(progress) = serde_wasm_bindgen::from_value::<models::SelfUpdateProgress>(payload)
-        {
-            set_update_progress.set(Some(progress));
         }
     });
 

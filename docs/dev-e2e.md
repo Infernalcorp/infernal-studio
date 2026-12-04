@@ -42,6 +42,20 @@ await invoke('uninstall_app', { id: 'ascii-video', version: null });
 - Abrir el `.lnk` lanza la app (el log muestra `lanzada ascii-video`).
 - `uninstall_app` borra la versión instalada y ambos accesos.
 
+## Comprobaciones de la iteración 0.6
+
+- `save_settings` acepta `app_sections` y `tab_order`; al eliminar una sección,
+  las apps afectadas vuelven a `section: null` (GENERAL).
+- `add_custom_app` devuelve `icon` como data URL PNG y `accent` como color
+  hexadecimal; la tarjeta los pinta al pasar el cursor.
+- Arrastrar una pestaña actualiza `tab_order`; el backend elimina duplicados y
+  valores desconocidos.
+- `artcraft_embed` reparenta la ventana de ArtCraft (el padre Win32 es el HWND
+  del launcher) y `artcraft_embed_exit` la devuelve a su tamaño y posición
+  originales.
+- Cambiar de pestaña mientras está embebido desacopla la ventana sin dejar
+  procesos huérfanos.
+
 ## Limpieza
 
 Cierra el launcher, borra `%INFERNAL_DATA_ROOT%` y elimina los accesos de

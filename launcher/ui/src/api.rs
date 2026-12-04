@@ -178,13 +178,33 @@ pub async fn pick_executable() -> Result<Option<String>, String> {
     call("pick_executable", JsValue::UNDEFINED).await
 }
 
-pub async fn add_custom_app(name: String, path: String, args: String) -> Result<Snapshot, String> {
+pub async fn add_custom_app(
+    name: String,
+    path: String,
+    args: String,
+    section: Option<String>,
+) -> Result<Snapshot, String> {
     call(
         "add_custom_app",
         object(vec![
             ("name", JsValue::from_str(&name)),
             ("path", JsValue::from_str(&path)),
             ("args", JsValue::from_str(&args)),
+            ("section", optional(&section)),
+        ]),
+    )
+    .await
+}
+
+pub async fn set_custom_app_section(
+    id: String,
+    section: Option<String>,
+) -> Result<Snapshot, String> {
+    call(
+        "set_custom_app_section",
+        object(vec![
+            ("id", JsValue::from_str(&id)),
+            ("section", optional(&section)),
         ]),
     )
     .await
@@ -243,24 +263,8 @@ pub async fn clear_notifications() -> Result<Snapshot, String> {
     call("clear_notifications", JsValue::UNDEFINED).await
 }
 
-pub async fn artcraft_detect(force: bool) -> Result<ArtCraftSnapshot, String> {
-    call(
-        "artcraft_detect",
-        object(vec![("force", JsValue::from_bool(force))]),
-    )
-    .await
-}
-
 pub async fn artcraft_launch() -> Result<(), String> {
     call("artcraft_launch", JsValue::UNDEFINED).await
-}
-
-pub async fn artcraft_open_app(app_id: String) -> Result<(), String> {
-    call(
-        "artcraft_open_app",
-        object(vec![("appId", JsValue::from_str(&app_id))]),
-    )
-    .await
 }
 
 pub async fn artcraft_open_folder() -> Result<(), String> {
@@ -273,6 +277,20 @@ pub async fn artcraft_set_launcher_path(path: Option<String>) -> Result<ArtCraft
         object(vec![("path", optional(&path))]),
     )
     .await
+}
+
+pub async fn artcraft_embed(bounds: [f64; 4]) -> Result<bool, String> {
+    let bounds = serde_wasm_bindgen::to_value(&bounds).map_err(|error| error.to_string())?;
+    call("artcraft_embed", object(vec![("bounds", bounds)])).await
+}
+
+pub async fn artcraft_embed_resize(bounds: [f64; 4]) -> Result<(), String> {
+    let bounds = serde_wasm_bindgen::to_value(&bounds).map_err(|error| error.to_string())?;
+    call("artcraft_embed_resize", object(vec![("bounds", bounds)])).await
+}
+
+pub async fn artcraft_embed_exit() -> Result<(), String> {
+    call("artcraft_embed_exit", JsValue::UNDEFINED).await
 }
 
 pub async fn check_self_update() -> Result<SelfUpdateInfo, String> {

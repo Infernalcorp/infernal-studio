@@ -1,6 +1,6 @@
 [package]
 name = "infernal-launcher"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2021"
 description = "Infernal Studio launcher"
 
@@ -26,3 +26,12 @@ infernal-protocol = { path = "../../shared/infernal-protocol" }
 [target.'cfg(windows)'.dependencies]
 winreg = "0.52"
 mslnk = "0.1"
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_Security",
+  "Win32_System_Threading",
+  "Win32_UI_WindowsAndMessaging",
+] }
+png = "0.18"
+base64 = "0.22"

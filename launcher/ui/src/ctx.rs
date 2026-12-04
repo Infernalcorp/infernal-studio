@@ -68,8 +68,6 @@ pub struct Ctx {
     pub set_refreshing: WriteSignal<bool>,
     pub self_update: ReadSignal<Option<SelfUpdateInfo>>,
     pub set_self_update: WriteSignal<Option<SelfUpdateInfo>>,
-    pub update_progress: ReadSignal<Option<SelfUpdateProgress>>,
-    pub set_update_progress: WriteSignal<Option<SelfUpdateProgress>>,
     pub busy: ReadSignal<Option<Busy>>,
     pub set_busy: WriteSignal<Option<Busy>>,
 }
@@ -131,7 +129,6 @@ impl Ctx {
     }
 
     pub fn begin_busy(&self, title: impl Into<String>, detail: impl Into<String>) {
-        self.set_update_progress.set(None);
         self.set_busy.set(Some(Busy {
             title: title.into(),
             detail: detail.into(),
@@ -141,7 +138,6 @@ impl Ctx {
 
     pub fn end_busy(&self) {
         self.set_busy.set(None);
-        self.set_update_progress.set(None);
     }
 
     /// Ejecuta una operación mostrando la pantalla de carga ASCII y la cierra
@@ -343,23 +339,6 @@ impl Ctx {
         });
     }
 
-    pub fn artcraft_refresh(&self) {
-        let ctx = *self;
-        self.run_busy(
-            "DETECTANDO ARTCRAFT",
-            "Leyendo el registro y las carpetas de instalación. Solo lectura.",
-            api::artcraft_detect(true),
-            move |snapshot| {
-                let mut current = ctx.snapshot.get();
-                if let Some(current) = current.as_mut() {
-                    current.artcraft = snapshot;
-                }
-                ctx.set_snapshot.set(current);
-                ctx.ok("Detección de ArtCraft actualizada.");
-            },
-        );
-    }
-
     pub fn artcraft_set_path(&self, path: Option<String>) {
         let ctx = *self;
         self.run_busy(
@@ -394,18 +373,6 @@ impl Ctx {
         );
     }
 
-    pub fn artcraft_open_app(&self, id: String, name: String) {
-        let ctx = *self;
-        self.run_busy(
-            "ABRIENDO APP DE ARTCRAFT",
-            "Iniciando el ejecutable de la aplicación…",
-            api::artcraft_open_app(id),
-            move |_| {
-                ctx.ok(format!("{name} abierta."));
-            },
-        );
-    }
-
     pub fn artcraft_open_folder(&self) {
         let ctx = *self;
         self.run(None, api::artcraft_open_folder(), move |_| {
@@ -413,7 +380,7 @@ impl Ctx {
         });
     }
 
-    fn update_settings(&self, update: impl FnOnce(&mut Settings)) {
+    pub fn update_settings(&self, update: impl FnOnce(&mut Settings)) {
         if let Some(snapshot) = self.snapshot.get_untracked() {
             let mut settings = snapshot.settings;
             update(&mut settings);

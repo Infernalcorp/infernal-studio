@@ -1983,11 +1983,13 @@ dependencies = [
 
 [[package]]
 name = "infernal-launcher"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
+ "base64 0.22.1",
  "infernal-hub",
  "infernal-protocol",
  "mslnk",
+ "png",
  "reqwest 0.12.28",
  "rfd",
  "semver",
@@ -1996,6 +1998,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-plugin-single-instance",
+ "windows",
  "winreg 0.52.0",
 ]
 

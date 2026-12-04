@@ -43,13 +43,64 @@ pub fn save_settings(app: AppHandle, mut settings: Settings) -> Result<Snapshot,
     if !matches!(settings.view_mode.as_str(), "grid" | "list") {
         settings.view_mode = "grid".to_string();
     }
+    sanitize_settings(&mut settings);
+    let valid_sections: Vec<String> = settings
+        .app_sections
+        .iter()
+        .map(|section| section.id.clone())
+        .collect();
     {
         let state = app.state::<AppState>();
         *state.settings.lock().unwrap() = settings;
         state.save_settings()?;
     }
+    {
+        // Una sección eliminada devuelve sus apps a la lista general.
+        let state = app.state::<AppState>();
+        let mut apps = state.custom_apps.lock().unwrap();
+        let mut changed = false;
+        for app in apps.iter_mut() {
+            if let Some(section) = app.section.as_deref() {
+                if !valid_sections.iter().any(|id| id == section) {
+                    app.section = None;
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            state::save_custom_apps(&state.paths, &apps)?;
+        }
+    }
     state::emit_snapshot(&app);
     state::build_snapshot(&app)
+}
+
+fn sanitize_settings(settings: &mut Settings) {
+    const TABS: [&str; 3] = ["infernal", "artcraft", "apps"];
+    settings
+        .tab_order
+        .retain(|tab| TABS.contains(&tab.as_str()));
+    let mut seen_tabs = std::collections::HashSet::new();
+    settings
+        .tab_order
+        .retain(|tab| seen_tabs.insert(tab.clone()));
+    for tab in TABS {
+        if !settings.tab_order.iter().any(|current| current == tab) {
+            settings.tab_order.push(tab.to_string());
+        }
+    }
+    settings
+        .app_sections
+        .retain(|section| !section.id.trim().is_empty() && !section.name.trim().is_empty());
+    for section in &mut settings.app_sections {
+        section.id = section.id.trim().to_string();
+        section.name = section.name.trim().chars().take(40).collect();
+    }
+    let mut ids = std::collections::HashSet::new();
+    let mut names = std::collections::HashSet::new();
+    settings.app_sections.retain(|section| {
+        ids.insert(section.id.clone()) && names.insert(section.name.to_lowercase())
+    });
 }
 
 #[tauri::command]
@@ -392,12 +443,24 @@ fn unique_custom_id(existing: &[CustomAppRecord], base: &str) -> String {
     }
 }
 
+fn extract_icon(path: &std::path::Path) -> (Option<String>, Option<String>) {
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(icon) = crate::appicon::extract(path) {
+            return (Some(icon.data_url), Some(icon.accent));
+        }
+    }
+    let _ = path;
+    (None, None)
+}
+
 #[tauri::command]
 pub fn add_custom_app(
     app: AppHandle,
     name: String,
     path: String,
     args: Option<String>,
+    section: Option<String>,
 ) -> Result<Snapshot, String> {
     let path_buf = std::path::PathBuf::from(path.trim());
     if !path_buf.is_file() {
@@ -424,6 +487,14 @@ pub fn add_custom_app(
         }
     };
     let path_text = path_buf.to_string_lossy().to_string();
+    let section = section.filter(|id| {
+        app.state::<AppState>()
+            .settings()
+            .app_sections
+            .iter()
+            .any(|section| &section.id == id)
+    });
+    let (icon, accent) = extract_icon(&path_buf);
     {
         let state = app.state::<AppState>();
         let mut apps = state.custom_apps.lock().unwrap();
@@ -439,11 +510,41 @@ pub fn add_custom_app(
             name: name.clone(),
             path: path_text,
             args: args.unwrap_or_default(),
+            icon,
+            accent,
+            section,
         });
         state::save_custom_apps(&state.paths, &apps)?;
         state
             .paths
             .log("INFO", &format!("app personal añadida: {name}"));
+    }
+    state::emit_snapshot(&app);
+    state::build_snapshot(&app)
+}
+
+#[tauri::command]
+pub fn set_custom_app_section(
+    app: AppHandle,
+    id: String,
+    section: Option<String>,
+) -> Result<Snapshot, String> {
+    {
+        let state = app.state::<AppState>();
+        let section = section.filter(|sid| {
+            state
+                .settings()
+                .app_sections
+                .iter()
+                .any(|candidate| &candidate.id == sid)
+        });
+        let mut apps = state.custom_apps.lock().unwrap();
+        let record = apps
+            .iter_mut()
+            .find(|candidate| candidate.id == id)
+            .ok_or_else(|| format!("{id} no está añadida."))?;
+        record.section = section;
+        state::save_custom_apps(&state.paths, &apps)?;
     }
     state::emit_snapshot(&app);
     state::build_snapshot(&app)
@@ -769,6 +870,57 @@ pub fn artcraft_set_launcher_path(
     path: Option<String>,
 ) -> Result<ArtCraftSnapshot, String> {
     crate::artcraft::set_launcher_path(&app, path)
+}
+
+#[tauri::command]
+pub fn artcraft_embed(app: AppHandle, bounds: [f64; 4]) -> Result<bool, String> {
+    #[cfg(target_os = "windows")]
+    {
+        crate::embed::attach(&app, physical(bounds))?;
+        Ok(true)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (app, bounds);
+        Err("El modo embebido solo está disponible en Windows.".to_string())
+    }
+}
+
+#[tauri::command]
+pub fn artcraft_embed_resize(app: AppHandle, bounds: [f64; 4]) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        crate::embed::resize(&app, physical(bounds))
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (app, bounds);
+        Err("El modo embebido solo está disponible en Windows.".to_string())
+    }
+}
+
+#[tauri::command]
+pub fn artcraft_embed_exit(app: AppHandle) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        crate::embed::detach(&app);
+        Ok(())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = app;
+        Err("El modo embebido solo está disponible en Windows.".to_string())
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn physical(bounds: [f64; 4]) -> (i32, i32, i32, i32) {
+    (
+        bounds[0].round() as i32,
+        bounds[1].round() as i32,
+        bounds[2].round().max(0.0) as i32,
+        bounds[3].round().max(0.0) as i32,
+    )
 }
 
 const SELF_UPDATE_REPO: &str = "Infernalcorp/infernal-studio";
@@ -1426,5 +1578,44 @@ mod tests {
         assert_eq!(shortcut_name("ASCII Video Studio"), "ASCII Video Studio");
         assert_eq!(shortcut_name("A/B:C*D?E"), "A-B-C-D-E");
         assert_eq!(shortcut_name("   "), "Infernal Studio");
+    }
+
+    #[test]
+    fn sanitizes_tabs_and_sections() {
+        let mut settings = Settings {
+            tab_order: vec!["apps".into(), "apps".into(), "otro".into()],
+            app_sections: vec![
+                crate::model::AppSection {
+                    id: "a".into(),
+                    name: "Coding".into(),
+                },
+                crate::model::AppSection {
+                    id: "a".into(),
+                    name: "Duplicada".into(),
+                },
+                crate::model::AppSection {
+                    id: " b ".into(),
+                    name: "  Juegos  ".into(),
+                },
+                crate::model::AppSection {
+                    id: "".into(),
+                    name: "Vacía".into(),
+                },
+            ],
+            ..Settings::default()
+        };
+        sanitize_settings(&mut settings);
+        assert_eq!(settings.tab_order, vec!["apps", "infernal", "artcraft"]);
+        assert_eq!(settings.app_sections.len(), 2);
+        assert_eq!(settings.app_sections[0].id, "a");
+        assert_eq!(settings.app_sections[1].id, "b");
+        assert_eq!(settings.app_sections[1].name, "Juegos");
+    }
+
+    #[test]
+    fn old_settings_gain_new_fields() {
+        let settings: Settings = serde_json::from_str(r#"{"auto_check": true}"#).unwrap();
+        assert_eq!(settings.tab_order.len(), 3);
+        assert!(settings.app_sections.is_empty());
     }
 }

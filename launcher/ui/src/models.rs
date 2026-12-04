@@ -17,6 +17,12 @@ pub struct CatalogSource {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AppSection {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub sources: Vec<CatalogSource>,
@@ -34,6 +40,8 @@ pub struct Settings {
     pub update_remind_version: Option<String>,
     pub create_shortcuts: bool,
     pub onboarded: bool,
+    pub tab_order: Vec<String>,
+    pub app_sections: Vec<AppSection>,
 }
 
 impl Default for Settings {
@@ -54,6 +62,12 @@ impl Default for Settings {
             update_remind_version: None,
             create_shortcuts: true,
             onboarded: false,
+            tab_order: vec![
+                "infernal".to_string(),
+                "artcraft".to_string(),
+                "apps".to_string(),
+            ],
+            app_sections: Vec::new(),
         }
     }
 }
@@ -140,6 +154,12 @@ pub struct CustomAppInfo {
     #[serde(default)]
     pub args: String,
     pub running: bool,
+    #[serde(default)]
+    pub icon: Option<String>,
+    #[serde(default)]
+    pub accent: Option<String>,
+    #[serde(default)]
+    pub section: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -206,17 +226,6 @@ pub struct SelfUpdateInfo {
     pub asset_path: Option<String>,
     #[serde(default)]
     pub error: Option<String>,
-}
-
-#[derive(Clone, Debug, PartialEq, Deserialize)]
-pub struct SelfUpdateProgress {
-    pub phase: String,
-    #[serde(default)]
-    pub received: u64,
-    #[serde(default)]
-    pub total: u64,
-    #[serde(default)]
-    pub percent: f64,
 }
 
 #[derive(Clone, Debug, PartialEq)]

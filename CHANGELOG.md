@@ -3,6 +3,25 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/);
 el proyecto usa SemVer.
 
+## [0.6.0] — 2026-12-04
+
+### Añadido
+
+- Pantallas de carga minimalistas: overlay opaco y texto `CARGANDO` con efecto
+  de decodificación de símbolos.
+- Pestañas desplazables y reordenables por arrastre; el orden se conserva.
+- MIS APPS: secciones propias (crear, renombrar y eliminar), icono real extraído
+  del ejecutable y color predominante que tiñe la tarjeta al pasar el cursor.
+- ArtCraft: modo embebido reversible (su ventana vive dentro del launcher) y
+  enlace a su sitio oficial.
+
+### Cambiado
+
+- Panel de ArtCraft simplificado: estado, ruta del ejecutable, abrir, abrir
+  embebido, carpeta y sitio oficial. Fuera la lista de apps internas y
+  `Craft AI MCP`.
+- Al eliminar una sección de MIS APPS, sus aplicaciones vuelven a GENERAL.
+
 ## [0.5.0] — 2026-12-03
 
 ### Añadido

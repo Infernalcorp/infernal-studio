@@ -53,6 +53,20 @@ impl CatalogSource {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AppSection {
+    pub id: String,
+    pub name: String,
+}
+
+pub fn default_tab_order() -> Vec<String> {
+    vec![
+        "infernal".to_string(),
+        "artcraft".to_string(),
+        "apps".to_string(),
+    ]
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub sources: Vec<CatalogSource>,
@@ -70,6 +84,8 @@ pub struct Settings {
     pub update_remind_version: Option<String>,
     pub create_shortcuts: bool,
     pub onboarded: bool,
+    pub tab_order: Vec<String>,
+    pub app_sections: Vec<AppSection>,
 }
 
 impl Default for Settings {
@@ -90,6 +106,8 @@ impl Default for Settings {
             update_remind_version: None,
             create_shortcuts: true,
             onboarded: false,
+            tab_order: default_tab_order(),
+            app_sections: Vec::new(),
         }
     }
 }
@@ -239,6 +257,12 @@ pub struct CustomAppRecord {
     pub path: String,
     #[serde(default)]
     pub args: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accent: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -248,6 +272,12 @@ pub struct CustomAppInfo {
     pub path: String,
     pub args: String,
     pub running: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub accent: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub section: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

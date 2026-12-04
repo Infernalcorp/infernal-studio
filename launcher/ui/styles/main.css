@@ -2376,3 +2376,189 @@ a {
   gap: 10px;
   margin-top: 22px;
 }
+
+/* ------------------------------------------------- carga minimalista (decode) */
+.boot-overlay {
+  background: var(--bg);
+  backdrop-filter: none;
+  align-items: center;
+  justify-content: center;
+}
+.loading-min {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: var(--white);
+  font-family: var(--mono);
+  text-align: center;
+}
+.loading-inline {
+  margin-top: 22vh;
+}
+.loading-kicker {
+  color: var(--dim);
+  font-size: 9px;
+  letter-spacing: 0.3em;
+}
+.loading-decode {
+  min-height: 20px;
+  color: var(--white);
+  font-size: 14px;
+  letter-spacing: 0.42em;
+}
+.loading-detail {
+  color: var(--muted);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+}
+
+/* ------------------------------------------------- pestañas reordenables */
+.suite-tab {
+  cursor: grab;
+  user-select: none;
+}
+.suite-tab:active {
+  cursor: grabbing;
+}
+.suite-tab.dragging {
+  opacity: 0.35;
+}
+.suite-tab.drop-target {
+  box-shadow: inset 2px 0 0 var(--white);
+}
+
+/* ---------------------------------------------------- secciones MIS APPS */
+.section-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+}
+.square.mini {
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
+}
+.compact-section {
+  margin-bottom: 14px;
+}
+.card-section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 10px;
+}
+.card-section-label {
+  flex: 0 0 auto;
+  color: var(--dim);
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: 0.16em;
+}
+.select.compact {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+  height: 28px;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+
+/* -------------------------------------- MIS APPS: icono y color reales */
+.custom-tile {
+  position: relative;
+  background: #050506;
+}
+.app-icon-img {
+  width: 62%;
+  height: 62%;
+  object-fit: contain;
+  filter: grayscale(1);
+  transition: filter 160ms ease, transform 160ms ease;
+}
+.app-card.tinted:hover .app-icon-img {
+  filter: grayscale(0);
+  transform: scale(1.05);
+}
+.app-card.custom.tinted {
+  transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+.app-card.custom.tinted:hover {
+  background: color-mix(in srgb, var(--accent) 11%, var(--panel));
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.app-card.custom.tinted:hover .custom-tile {
+  border-color: color-mix(in srgb, var(--accent) 65%, var(--border));
+  background: color-mix(in srgb, var(--accent) 9%, #050506);
+}
+
+/* ------------------------------------------------ ARTCRAFT embebido */
+.artcraft-content.embed-active {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 14px;
+}
+.embed-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  max-width: 1500px;
+  margin: 0 auto;
+}
+.embed-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.embed-label {
+  color: var(--white);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  white-space: nowrap;
+}
+.embed-hint {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dim);
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.05em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.embed-bar .button {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+.embed-host {
+  flex: 1 1 auto;
+  min-height: 280px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #050506;
+}
+
+/* Las pestañas pueden desplazarse si el ancho es reducido. */
+.suite-tabs {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.suite-tabs::-webkit-scrollbar {
+  display: none;
+}
+.suite-tab {
+  flex: 0 0 auto;
+}

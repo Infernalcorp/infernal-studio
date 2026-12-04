@@ -66,8 +66,12 @@
 - [x] Fechas ISO-8601 en el catálogo.
 - [x] CI con tests del launcher, clippy de UI y auditoría de dependencias.
 - [x] CONTRIBUTING, SECURITY, CHANGELOG y THIRD_PARTY.
+- [x] Pantallas de carga minimalistas con efecto de decodificación.
+- [x] Pestañas reordenables con orden persistente.
+- [x] MIS APPS con secciones, icono real y color predominante.
+- [x] ArtCraft embebido de forma reversible.
 - [ ] Notificaciones nativas de Windows.
-- [ ] Onboarding de primer arranque.
+- [x] Onboarding de primer arranque.
 - [ ] Auditoría de accesibilidad (teclado, foco, contraste).
 - [ ] Script E2E automatizado.
 - [ ] Sustituir PyQt6 (GPL) por PySide6 (LGPL) o completar el port Rust.

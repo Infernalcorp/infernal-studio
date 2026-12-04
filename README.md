@@ -25,10 +25,11 @@ un catálogo remoto, instala cada app en su propia carpeta versionada y mantiene
 todo actualizado. La identidad visual es deliberadamente monocroma, con arte
 ASCII y una estética de terminal.
 
-Incluye tres pestañas: el catálogo **INFERNAL**, la integración de **solo
-lectura** con **ARTCRAFT** (detecta su instalación, abre su launcher y sus apps,
-y nunca modifica sus archivos, registro, firmas ni actualizador) y **MIS APPS**,
-donde puedes añadir cualquier ejecutable local y lanzarlo desde el launcher.
+Incluye tres pestañas reordenables (arrastra para cambiar su orden): el catálogo
+**INFERNAL**, la integración de **solo lectura** con **ARTCRAFT** (detecta su
+instalación, abre su launcher —también embebido dentro del launcher— y nunca
+modifica sus archivos, registro, firmas ni actualizador) y **MIS APPS**, donde
+puedes añadir cualquier ejecutable local, organizarlo en secciones y lanzarlo.
 
 La pestaña **INFERNAL** muestra únicamente las apps publicadas por Infernal
 Studio (como ASCII Video Studio); las apps de ArtCraft y las que añadas tú viven
@@ -44,9 +45,9 @@ en sus propias pestañas, sin mezclarse.
 | --- | --- | --- |
 | ![Actualización](docs/assets/launcher-update.png) | ![Carga](docs/assets/launcher-loading.png) | ![Ajustes](docs/assets/launcher-settings.png) |
 
-| Onboarding |
-| --- |
-| ![Onboarding](docs/assets/launcher-onboarding.png) |
+| Onboarding | ArtCraft embebido |
+| --- | --- |
+| ![Onboarding](docs/assets/launcher-onboarding.png) | ![ArtCraft embebido](docs/assets/launcher-artcraft-embed.png) |
 
 ## Características
 
@@ -60,10 +61,15 @@ en sus propias pestañas, sin mezclarse.
 - **Rollback** a cualquier versión instalada y **desinstalación** por versión.
 - **Auto-update del launcher**: comprueba GitHub Releases, descarga el
   instalador oficial, verifica su SHA-256 y se actualiza en silencio.
-- **Pantallas de carga ASCII** con fases reales (`DESCARGANDO`,
-  `VERIFICANDO`, `EXTRAYENDO`, `INSTALANDO`) y progreso.
-- **Mis Apps**: añade cualquier `.exe`, `.bat` o `.cmd` con el explorador de
-  archivos, ponle nombre y lánzalo o ciérralo desde el launcher.
+- **Pantallas de carga minimalistas** con texto `CARGANDO` y efecto de
+  decodificación; sin barras ni paneles.
+- **Pestañas reordenables**: arrastra INFERNAL, ARTCRAFT o MIS APPS y el orden
+  se conserva entre sesiones.
+- **Mis Apps**: añade cualquier `.exe`, `.bat` o `.cmd`, organízalo en secciones
+  propias (crear, renombrar, eliminar), y usa el icono real del ejecutable con
+  un color predominante que tiñe la tarjeta al pasar el cursor.
+- **ArtCraft embebido**: abre su ventana dentro del launcher y vuelve a
+  sacarla con un clic; es reversible y no toca su instalación.
 - **Accesos directos**: al instalar se crean en el Escritorio y el Menú Inicio
   (aparecen en la búsqueda de Windows) y abren la app a través del launcher,
   con comprobación de actualizaciones.

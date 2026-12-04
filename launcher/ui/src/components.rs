@@ -4,7 +4,7 @@ use leptos::html;
 use leptos::*;
 
 use crate::api;
-use crate::ctx::{app_ctx, Confirm, ToastKind};
+use crate::ctx::{app_ctx, Confirm, Ctx, ToastKind};
 use crate::icons::{BrandMark, Icon};
 use crate::models::*;
 
@@ -131,41 +131,114 @@ pub fn SuiteBar() -> impl IntoView {
             .map(|snapshot| snapshot.custom_apps.len())
             .unwrap_or(0)
     };
+    let order = create_memo(move |_| {
+        let mut order = ctx
+            .snapshot
+            .get()
+            .map(|snapshot| snapshot.settings.tab_order)
+            .unwrap_or_default();
+        order.retain(|tab| matches!(tab.as_str(), "infernal" | "artcraft" | "apps"));
+        for tab in ["infernal", "artcraft", "apps"] {
+            if !order.iter().any(|current| current == tab) {
+                order.push(tab.to_string());
+            }
+        }
+        order
+    });
+    let (drag_from, set_drag_from) = create_signal(None::<usize>);
+    let (drag_over, set_drag_over) = create_signal(None::<usize>);
+    let reset_drag = move || {
+        set_drag_from.set(None);
+        set_drag_over.set(None);
+    };
+    let commit = move |to: usize| {
+        let Some(from) = drag_from.get_untracked() else {
+            return;
+        };
+        let current = order.get_untracked();
+        reset_drag();
+        if from == to || from >= current.len() || to >= current.len() {
+            return;
+        }
+        let mut next = current;
+        let moved = next.remove(from);
+        next.insert(to, moved);
+        ctx.update_settings(|settings| settings.tab_order = next);
+    };
 
     view! {
         <section class="suitebar">
             <div class="suite-tabs" role="tablist" aria-label="Suite">
-                <button
-                    class=move || if ctx.tab.get() == "infernal" { "suite-tab active" } else { "suite-tab" }
-                    role="tab"
-                    aria-selected=move || (ctx.tab.get() == "infernal").to_string()
-                    on:click=move |_| ctx.set_tab.set("infernal".to_string())
-                >
-                    <span class="suite-glyph"><Icon name="diamond"/></span>
-                    "INFERNAL"
-                    <span class="suite-count">{move || format!("{:02}", installed_count())}</span>
-                </button>
-                <button
-                    class=move || if ctx.tab.get() == "artcraft" { "suite-tab active" } else { "suite-tab" }
-                    role="tab"
-                    aria-selected=move || (ctx.tab.get() == "artcraft").to_string()
-                    on:click=move |_| ctx.set_tab.set("artcraft".to_string())
-                >
-                    <span class="suite-glyph"><Icon name="sparkles"/></span>
-                    "ARTCRAFT"
-                    <span class="suite-count"><Icon name="external"/></span>
-                </button>
-                <button
-                    class=move || if ctx.tab.get() == "apps" { "suite-tab active" } else { "suite-tab" }
-                    role="tab"
-                    aria-selected=move || (ctx.tab.get() == "apps").to_string()
-                    on:click=move |_| ctx.set_tab.set("apps".to_string())
-                >
-                    <span class="suite-glyph"><Icon name="package"/></span>
-                    "MIS APPS"
-                    <span class="suite-count">{move || format!("{:02}", custom_count())}</span>
-                </button>
-                <span class="suite-indicator" class:right=move || ctx.tab.get() == "artcraft"></span>
+                {move || {
+                    order
+                        .get()
+                        .into_iter()
+                        .enumerate()
+                        .map(|(index, tab)| {
+                            let (glyph, label) = match tab.as_str() {
+                                "artcraft" => ("sparkles", "ARTCRAFT"),
+                                "apps" => ("package", "MIS APPS"),
+                                _ => ("diamond", "INFERNAL"),
+                            };
+                            let key = tab.clone();
+                            let select = key.clone();
+                            let aria_key = key.clone();
+                            let dragging = move || drag_from.get() == Some(index);
+                            let over = move || drag_over.get() == Some(index) && drag_from.get() != Some(index);
+                            view! {
+                                <button
+                                    class=move || {
+                                        let mut class = String::from("suite-tab");
+                                        if ctx.tab.get() == key {
+                                            class.push_str(" active");
+                                        }
+                                        if dragging() {
+                                            class.push_str(" dragging");
+                                        }
+                                        if over() {
+                                            class.push_str(" drop-target");
+                                        }
+                                        class
+                                    }
+                                    role="tab"
+                                    draggable="true"
+                                    title="Arrastra para reordenar"
+                                    aria-selected=move || (ctx.tab.get() == aria_key).to_string()
+                                    on:click=move |_| ctx.set_tab.set(select.clone())
+                                    on:dragstart=move |_| set_drag_from.set(Some(index))
+                                    on:dragover=move |event| {
+                                        event.prevent_default();
+                                        set_drag_over.set(Some(index));
+                                    }
+                                    on:dragleave=move |_| {
+                                        if drag_over.get_untracked() == Some(index) {
+                                            set_drag_over.set(None);
+                                        }
+                                    }
+                                    on:drop=move |event| {
+                                        event.prevent_default();
+                                        commit(index);
+                                    }
+                                    on:dragend=move |_| reset_drag()
+                                >
+                                    <span class="suite-glyph"><Icon name=glyph/></span>
+                                    {label}
+                                    {match tab.as_str() {
+                                        "artcraft" => view! {
+                                            <span class="suite-count"><Icon name="external"/></span>
+                                        }.into_view(),
+                                        "apps" => view! {
+                                            <span class="suite-count">{move || format!("{:02}", custom_count())}</span>
+                                        }.into_view(),
+                                        _ => view! {
+                                            <span class="suite-count">{move || format!("{:02}", installed_count())}</span>
+                                        }.into_view(),
+                                    }}
+                                </button>
+                            }
+                        })
+                        .collect_view()
+                }}
             </div>
             <div class="suite-actions">
                 <button
@@ -718,6 +791,58 @@ pub fn CatalogView(
     }
 }
 
+fn schedule_embed(
+    ctx: Ctx,
+    host: NodeRef<html::Div>,
+    active: ReadSignal<bool>,
+    set_active: WriteSignal<bool>,
+    attempt: u32,
+) {
+    if !active.get_untracked() {
+        return;
+    }
+    if let Some(element) = host.get_untracked() {
+        let rect = element.get_bounding_client_rect();
+        if rect.width() > 40.0 && rect.height() > 40.0 {
+            let ratio = window().device_pixel_ratio();
+            let bounds = [
+                rect.left() * ratio,
+                rect.top() * ratio,
+                rect.width() * ratio,
+                rect.height() * ratio,
+            ];
+            spawn_local(async move {
+                match api::artcraft_embed(bounds).await {
+                    Ok(_) => {
+                        if !active.get_untracked() {
+                            let _ = api::artcraft_embed_exit().await;
+                        }
+                        ctx.end_busy();
+                    }
+                    Err(error) => {
+                        if active.get_untracked() {
+                            ctx.end_busy();
+                            ctx.error(error);
+                            set_active.set(false);
+                        }
+                    }
+                }
+            });
+            return;
+        }
+    }
+    if attempt >= 50 {
+        ctx.end_busy();
+        ctx.error("No se pudo preparar el área embebida.");
+        set_active.set(false);
+        return;
+    }
+    let timer = gloo_timers::callback::Timeout::new(40, move || {
+        schedule_embed(ctx, host, active, set_active, attempt + 1);
+    });
+    timer.forget();
+}
+
 #[component]
 pub fn ArtCraftPanel() -> impl IntoView {
     let ctx = app_ctx();
@@ -736,123 +861,166 @@ pub fn ArtCraftPanel() -> impl IntoView {
     });
     let manual_path = create_signal(String::new());
     let set_manual_path = manual_path.1;
+    let (show_manual, set_show_manual) = create_signal(false);
+    let (embed_active, set_embed_active) = create_signal(false);
+    let embed_host = create_node_ref::<html::Div>();
+
+    let host_bounds = move || {
+        embed_host.get().map(|host| {
+            let rect = host.get_bounding_client_rect();
+            let ratio = window().device_pixel_ratio();
+            [
+                rect.left() * ratio,
+                rect.top() * ratio,
+                rect.width() * ratio,
+                rect.height() * ratio,
+            ]
+        })
+    };
+
+    let start_embed = move |_| {
+        let ctx = app_ctx();
+        set_embed_active.set(true);
+        ctx.begin_busy("ABRIENDO ARTCRAFT", "Preparando el modo embebido…");
+        schedule_embed(ctx, embed_host, embed_active, set_embed_active, 0);
+    };
+
+    let stop_embed = move |_| {
+        let ctx = app_ctx();
+        set_embed_active.set(false);
+        spawn_local(async move {
+            if let Err(error) = api::artcraft_embed_exit().await {
+                ctx.error(error);
+            }
+        });
+    };
+
+    let resize = window_event_listener(leptos::ev::resize, move |_| {
+        if !embed_active.get_untracked() {
+            return;
+        }
+        let Some(bounds) = host_bounds() else {
+            return;
+        };
+        spawn_local(async move {
+            let _ = api::artcraft_embed_resize(bounds).await;
+        });
+    });
+    on_cleanup(move || {
+        set_embed_active.set(false);
+        resize.remove();
+        spawn_local(async move {
+            let _ = api::artcraft_embed_exit().await;
+        });
+    });
 
     view! {
-        <main class="content">
-            <section class="artcraft-hero">
-                <div class="artcraft-status">
-                    <span class=move || {
-                        if artcraft.get().installed { "status-dot online" } else { "status-dot" }
-                    }></span>
-                    <div>
-                        <div class="artcraft-kicker">"INTEGRACIÓN DE SOLO LECTURA"</div>
-                        <h2>{move || if artcraft.get().installed { "ARTCRAFT DETECTADO" } else { "ARTCRAFT NO DETECTADO" }}</h2>
-                        <p>{move || artcraft.get().note}</p>
-                    </div>
-                </div>
-                <div class="artcraft-actions">
-                    <button
-                        class="primary"
-                        disabled=move || !artcraft.get().installed
-                        on:click=move |_| ctx.artcraft_launch()
-                    >"ABRIR ARTCRAFT"</button>
-                    <button class="button ghost" on:click=move |_| ctx.artcraft_open_folder()>"ABRIR CARPETA"</button>
-                    <button class="button ghost" on:click=move |_| ctx.artcraft_refresh()>"REFRESCAR DETECCIÓN"</button>
-                </div>
-            </section>
-
-            <section class="artcraft-note">
-                <span class="note-mark">"!"</span>
-                <p>
-                    "ArtCraft conserva su propio catálogo firmado, sus releases y su actualizador. "
-                    "Este launcher no escribe en sus carpetas ni en su registro: solo detecta y abre lo que ya está instalado."
-                </p>
-            </section>
-
-            <section class="section">
-                <div class="section-head">
-                    <span class="section-title">"INSTALACIÓN DETECTADA"</span>
-                    <span class="section-count">{move || artcraft.get().source.to_uppercase()}</span>
-                </div>
-                <div class="source-row">
-                    <div class="source-copy">
-                        <div class="source-name">"EJECUTABLE"</div>
-                        <div class="source-url">{move || artcraft.get().launcher.unwrap_or_else(|| "No localizado".to_string())}</div>
-                    </div>
-                    <span class="source-state">{move || if artcraft.get().installed { "DISPONIBLE" } else { "AUSENTE" }}</span>
-                </div>
-                <div class="form-row">
-                    <input
-                        class="input"
-                        type="text"
-                        placeholder="C:\\Ruta\\ArtCraft Launcher.exe"
-                        aria-label="Ruta manual de ArtCraft"
-                        prop:value=move || manual_path.0.get()
-                        on:input=move |event| set_manual_path.set(event_target_value(&event))
-                    />
-                    <button
-                        class="button"
-                        disabled=move || manual_path.0.get().trim().is_empty()
-                        on:click=move |_| {
-                            let value = manual_path.0.get();
-                            ctx.artcraft_set_path(Some(value));
-                            set_manual_path.set(String::new());
-                        }
-                    >"GUARDAR RUTA"</button>
-                    <button class="button ghost" on:click=move |_| ctx.artcraft_set_path(None)>"OLVIDAR RUTA"</button>
-                </div>
-            </section>
-
-            <section class="section">
-                <div class="section-head">
-                    <span class="section-title">"APPS DE ARTCRAFT"</span>
-                    <span class="section-count">{move || format!("{:02}", artcraft.get().apps.len())}</span>
-                </div>
-                <Show
-                    when=move || !artcraft.get().apps.is_empty()
-                    fallback=move || view! {
-                        <div class="empty-inline">
-                            <span>"NO SE HAN DETECTADO APPS DE ARTCRAFT."</span>
+        <main class=move || {
+            if embed_active.get() {
+                "content artcraft-content embed-active"
+            } else {
+                "content"
+            }
+        }>
+            <Show
+                when=move || embed_active.get()
+                fallback=move || view! {
+                    <section class="artcraft-hero">
+                        <div class="artcraft-status">
+                            <span class=move || {
+                                if artcraft.get().installed { "status-dot online" } else { "status-dot" }
+                            }></span>
+                            <div>
+                                <div class="artcraft-kicker">"INTEGRACIÓN DE SOLO LECTURA"</div>
+                                <h2>{move || if artcraft.get().installed { "ARTCRAFT DETECTADO" } else { "ARTCRAFT NO DETECTADO" }}</h2>
+                                <p>{move || artcraft.get().note}</p>
+                            </div>
                         </div>
-                    }
-                >
-                    <div class="apps-grid cards ac-grid">
-                        <For
-                            each=move || artcraft.get().apps
-                            key=|app| app.id.clone()
-                            children=move |app| {
-                                let id = app.id.clone();
-                                let name = app.name.clone();
-                                let version = app.version.clone();
-                                let path = app.path.clone();
-                                let running = app.running;
-                                view! {
-                                    <article class="app-card compact ac-card">
-                                        <div class="card-head">
-                                            <span class=if running { "badge badge-run" } else { "badge badge-installed" }>
-                                                {if running { "EN EJECUCIÓN" } else { "INSTALADA" }}
-                                            </span>
-                                            <span class="version">{if version.is_empty() { "—".to_string() } else { format!("v{version}") }}</span>
-                                        </div>
-                                        <div class="card-main">
-                                            <div class="logo-tile ac-tile"><span class="tile-icon"><Icon name="sparkles"/></span></div>
-                                            <div class="card-copy">
-                                                <div class="app-title"><span>{name.clone()}</span></div>
-                                                <p class="description mono-dim path-line">{path.clone()}</p>
-                                            </div>
-                                        </div>
-                                        <div class="card-actions">
-                                            <button class="primary" on:click=move |_| ctx.artcraft_open_app(id.clone(), name.clone())>
-                                                "ABRIR"
-                                            </button>
-                                        </div>
-                                    </article>
+                        <div class="artcraft-actions">
+                            <button
+                                class="primary"
+                                disabled=move || !artcraft.get().installed
+                                on:click=move |_| ctx.artcraft_launch()
+                            >"ABRIR ARTCRAFT"</button>
+                            <button
+                                class="button"
+                                disabled=move || !artcraft.get().installed
+                                title="Incrustar la ventana de ArtCraft en este launcher"
+                                on:click=start_embed
+                            >"ABRIR EMBEBIDO"</button>
+                            <button class="button ghost" on:click=move |_| ctx.artcraft_open_folder()>"ABRIR CARPETA"</button>
+                            <button
+                                class="button ghost"
+                                on:click=move |_| ctx.open_url("https://getartcraft.com/".to_string())
+                            >"SITIO OFICIAL ↗"</button>
+                        </div>
+                    </section>
+
+                    <section class="artcraft-note">
+                        <span class="note-mark">"!"</span>
+                        <p>
+                            "ArtCraft conserva su propio catálogo firmado, sus releases y su actualizador. "
+                            "Este launcher no escribe en sus carpetas ni en su registro: solo detecta y abre lo que ya está instalado."
+                        </p>
+                    </section>
+
+                    <section class="section">
+                        <div class="section-head">
+                            <span class="section-title">"RUTA DEL EJECUTABLE"</span>
+                            <span class="section-count">{move || artcraft.get().source.to_uppercase()}</span>
+                        </div>
+                        <div class="source-row">
+                            <div class="source-copy">
+                                <div class="source-name">"ARTCRAFT LAUNCHER"</div>
+                                <div class="source-url">{move || artcraft.get().launcher.unwrap_or_else(|| "No localizado".to_string())}</div>
+                            </div>
+                            <span class="source-state">{move || if artcraft.get().installed { "DISPONIBLE" } else { "AUSENTE" }}</span>
+                        </div>
+                        <Show when=move || !artcraft.get().installed>
+                            <Show
+                                when=move || show_manual.get()
+                                fallback=move || view! {
+                                    <button
+                                        class="button ghost"
+                                        on:click=move |_| set_show_manual.set(true)
+                                    >"INDICAR RUTA MANUALMENTE"</button>
                                 }
-                            }
-                        />
+                            >
+                                <div class="form-row">
+                                    <input
+                                        class="input"
+                                        type="text"
+                                        placeholder="C:\\Ruta\\ArtCraft Launcher.exe"
+                                        aria-label="Ruta manual de ArtCraft"
+                                        prop:value=move || manual_path.0.get()
+                                        on:input=move |event| set_manual_path.set(event_target_value(&event))
+                                    />
+                                    <button
+                                        class="button"
+                                        disabled=move || manual_path.0.get().trim().is_empty()
+                                        on:click=move |_| {
+                                            let value = manual_path.0.get();
+                                            ctx.artcraft_set_path(Some(value));
+                                            set_manual_path.set(String::new());
+                                        }
+                                    >"GUARDAR RUTA"</button>
+                                    <button class="button ghost" on:click=move |_| set_show_manual.set(false)>"CANCELAR"</button>
+                                </div>
+                            </Show>
+                        </Show>
+                    </section>
+                }
+            >
+                <section class="embed-shell">
+                    <div class="embed-bar">
+                        <span class="status-dot online"></span>
+                        <span class="embed-label">"ARTCRAFT · MODO EMBEBIDO"</span>
+                        <span class="embed-hint">"La ventana de ArtCraft vive dentro del launcher. Nada se modifica en su instalación."</span>
+                        <button class="button ghost" on:click=stop_embed>"SALIR DEL MODO EMBEBIDO"</button>
                     </div>
-                </Show>
-            </section>
+                    <div class="embed-host" node_ref=embed_host></div>
+                </section>
+            </Show>
         </main>
     }
 }
@@ -866,9 +1034,20 @@ pub fn MyAppsPanel() -> impl IntoView {
             .map(|snapshot| snapshot.custom_apps)
             .unwrap_or_default()
     };
+    let sections = move || {
+        ctx.snapshot
+            .get()
+            .map(|snapshot| snapshot.settings.app_sections)
+            .unwrap_or_default()
+    };
     let (pending, set_pending) = create_signal(None::<String>);
     let (name, set_name) = create_signal(String::new());
     let (args, set_args) = create_signal(String::new());
+    let (form_section, set_form_section) = create_signal(String::new());
+    let (creating, set_creating) = create_signal(false);
+    let (new_section, set_new_section) = create_signal(String::new());
+    let (editing, set_editing) = create_signal(None::<String>);
+    let (edit_name, set_edit_name) = create_signal(String::new());
 
     let pick = move |_| {
         let ctx = app_ctx();
@@ -901,13 +1080,24 @@ pub fn MyAppsPanel() -> impl IntoView {
         };
         let name = name.get_untracked();
         let args = args.get_untracked();
-        ctx.begin_busy("AÑADIENDO APLICACIÓN", "Guardando el acceso local…");
+        let section = form_section.get_untracked();
+        let section = if section.is_empty() {
+            None
+        } else {
+            Some(section)
+        };
+        ctx.begin_busy(
+            "AÑADIENDO APLICACIÓN",
+            "Extrayendo el icono y guardando el acceso…",
+        );
         spawn_local(async move {
-            match api::add_custom_app(name, path, args).await {
+            match api::add_custom_app(name, path, args, section).await {
                 Ok(snapshot) => {
                     ctx.set_snapshot.set(Some(snapshot));
                     ctx.ok("Aplicación añadida.");
                     set_pending.set(None);
+                    set_args.set(String::new());
+                    set_form_section.set(String::new());
                 }
                 Err(error) => ctx.error(error),
             }
@@ -919,6 +1109,78 @@ pub fn MyAppsPanel() -> impl IntoView {
         set_pending.set(None);
         set_name.set(String::new());
         set_args.set(String::new());
+        set_form_section.set(String::new());
+    };
+
+    let do_create_section = move || {
+        let ctx = app_ctx();
+        let value = new_section.get_untracked().trim().to_string();
+        if value.is_empty() {
+            return;
+        }
+        let id = format!("sec-{:x}", js_sys::Date::now() as u64);
+        ctx.update_settings(move |settings| {
+            settings.app_sections.push(AppSection { id, name: value });
+        });
+        set_new_section.set(String::new());
+        set_creating.set(false);
+    };
+
+    let save_rename = move |id: String| {
+        let ctx = app_ctx();
+        let value = edit_name.get_untracked().trim().to_string();
+        if value.is_empty() {
+            return;
+        }
+        ctx.update_settings(move |settings| {
+            if let Some(section) = settings
+                .app_sections
+                .iter_mut()
+                .find(|section| section.id == id)
+            {
+                section.name = value;
+            }
+        });
+        set_editing.set(None);
+    };
+
+    let delete_section = move |id: String| {
+        let ctx = app_ctx();
+        ctx.update_settings(move |settings| {
+            settings.app_sections.retain(|section| section.id != id);
+        });
+        set_editing.set(None);
+        ctx.info("Sección eliminada; sus apps vuelven a GENERAL.");
+    };
+
+    let groups = move || {
+        let all = apps();
+        let sections = sections();
+        let mut groups: Vec<(Option<String>, String, Vec<CustomAppInfo>)> = sections
+            .iter()
+            .map(|section| {
+                let items = all
+                    .iter()
+                    .filter(|app| app.section.as_deref() == Some(section.id.as_str()))
+                    .cloned()
+                    .collect::<Vec<_>>();
+                (Some(section.id.clone()), section.name.clone(), items)
+            })
+            .collect();
+        let general = all
+            .iter()
+            .filter(|app| {
+                app.section
+                    .as_deref()
+                    .map(|id| !sections.iter().any(|section| section.id == id))
+                    .unwrap_or(true)
+            })
+            .cloned()
+            .collect::<Vec<_>>();
+        if !general.is_empty() || sections.is_empty() {
+            groups.push((None, "GENERAL".to_string(), general));
+        }
+        groups
     };
 
     view! {
@@ -929,15 +1191,43 @@ pub fn MyAppsPanel() -> impl IntoView {
                     <div>
                         <div class="artcraft-kicker">"ACCESOS LOCALES"</div>
                         <h2>"MIS APLICACIONES"</h2>
-                        <p>"Añade cualquier ejecutable de Windows y lánzalo desde aquí, sin salir del launcher."</p>
+                        <p>"Añade cualquier ejecutable de Windows, organízalo en secciones y lánzalo desde aquí."</p>
                     </div>
                 </div>
                 <div class="artcraft-actions">
+                    <button class="button ghost" on:click=move |_| set_creating.set(true)>
+                        <Icon name="plus"/>" NUEVA SECCIÓN"
+                    </button>
                     <button class="primary" on:click=pick>
                         <Icon name="plus"/>" AÑADIR APP"
                     </button>
                 </div>
             </section>
+
+            <Show when=move || creating.get()>
+                <section class="section compact-section">
+                    <div class="form-row">
+                        <input
+                            class="input"
+                            type="text"
+                            placeholder="Nombre de la sección (p. ej. Coding, Juegos)"
+                            aria-label="Nombre de la nueva sección"
+                            prop:value=move || new_section.get()
+                            on:input=move |event| set_new_section.set(event_target_value(&event))
+                            on:keydown=move |event| {
+                                if event.key() == "Enter" {
+                                    do_create_section();
+                                }
+                            }
+                        />
+                        <button class="button" on:click=move |_| do_create_section()>"CREAR"</button>
+                        <button class="button ghost" on:click=move |_| {
+                            set_creating.set(false);
+                            set_new_section.set(String::new());
+                        }>"CANCELAR"</button>
+                    </div>
+                </section>
+            </Show>
 
             <Show when=move || pending.get().is_some()>
                 <section class="section">
@@ -962,6 +1252,17 @@ pub fn MyAppsPanel() -> impl IntoView {
                             prop:value=move || args.get()
                             on:input=move |event| set_args.set(event_target_value(&event))
                         />
+                        <select
+                            class="input select"
+                            aria-label="Sección de la aplicación"
+                            prop:value=move || form_section.get()
+                            on:change=move |event| set_form_section.set(event_target_value(&event))
+                        >
+                            <option value="">"SIN SECCIÓN"</option>
+                            {move || sections().into_iter().map(|section| view! {
+                                <option value=section.id.clone()>{section.name}</option>
+                            }).collect_view()}
+                        </select>
                         <button class="button" on:click=confirm>"GUARDAR"</button>
                         <button class="button ghost" on:click=cancel>"CANCELAR"</button>
                     </div>
@@ -969,42 +1270,125 @@ pub fn MyAppsPanel() -> impl IntoView {
                 </section>
             </Show>
 
-            <section class="section">
-                <div class="section-head">
-                    <span class="section-title">"APLICACIONES AÑADIDAS"</span>
-                    <span class="section-count">{move || format!("{:02}", apps().len())}</span>
-                </div>
-                <Show
-                    when=move || !apps().is_empty()
-                    fallback=move || view! {
-                        <div class="empty-inline">
-                            <span>"AÚN NO HAS AÑADIDO APLICACIONES. PULSA AÑADIR APP."</span>
+            {move || groups().into_iter().map(|(section_id, title, items)| {
+                let count = items.len();
+                let is_general = section_id.is_none();
+                let has_items = !items.is_empty();
+                let rename_id = section_id.clone();
+                let remove_id = section_id.clone();
+                let check_id = section_id.clone();
+                let save_id = store_value(section_id.clone());
+                let edit_title = store_value(title.clone());
+                let tools = if is_general {
+                    ().into_view()
+                } else {
+                    view! {
+                        <div class="section-tools">
+                            <button
+                                class="square mini"
+                                title="Renombrar sección"
+                                aria-label="Renombrar sección"
+                                on:click=move |_| {
+                                    if let Some(id) = rename_id.clone() {
+                                        set_edit_name.set(edit_title.get_value());
+                                        set_editing.set(Some(id));
+                                    }
+                                }
+                            ><Icon name="edit"/></button>
+                            <button
+                                class="square mini remove"
+                                title="Eliminar sección"
+                                aria-label="Eliminar sección"
+                                on:click=move |_| {
+                                    if let Some(id) = remove_id.clone() {
+                                        delete_section(id);
+                                    }
+                                }
+                            ><Icon name="trash"/></button>
                         </div>
                     }
-                >
-                    <div class="apps-grid cards ac-grid">
-                        <For
-                            each=apps
-                            key=|app| app.id.clone()
-                            children=move |app| view! { <CustomAppCard app=app/> }
-                        />
-                    </div>
-                </Show>
-            </section>
+                    .into_view()
+                };
+                let body = if has_items {
+                    view! {
+                        <div class="apps-grid cards ac-grid">
+                            {items.into_iter().map(|app| view! { <CustomAppCard app=app/> }).collect_view()}
+                        </div>
+                    }
+                    .into_view()
+                } else {
+                    view! {
+                        <div class="empty-inline">
+                            <span>"SECCIÓN VACÍA · MUEVE UNA APP AQUÍ DESDE SU TARJETA."</span>
+                        </div>
+                    }
+                    .into_view()
+                };
+                view! {
+                    <section class="section app-section">
+                        <div class="section-head">
+                            <span class="section-title">{title.clone()}</span>
+                            <span class="section-count">{format!("{count:02}")}</span>
+                            {tools}
+                        </div>
+                        <Show when=move || {
+                            match (editing.get(), check_id.clone()) {
+                                (Some(current), Some(id)) => current == id,
+                                _ => false,
+                            }
+                        }>
+                            <div class="form-row">
+                                <input
+                                    class="input"
+                                    type="text"
+                                    aria-label="Nuevo nombre de la sección"
+                                    prop:value=move || edit_name.get()
+                                    on:input=move |event| set_edit_name.set(event_target_value(&event))
+                                />
+                                <button
+                                    class="button"
+                                    on:click=move |_| {
+                                        if let Some(id) = save_id.get_value() {
+                                            save_rename(id);
+                                        }
+                                    }
+                                >"GUARDAR"</button>
+                                <button class="button ghost" on:click=move |_| set_editing.set(None)>"CANCELAR"</button>
+                            </div>
+                        </Show>
+                        {body}
+                    </section>
+                }
+            }).collect_view()}
         </main>
     }
 }
 
 #[component]
 fn CustomAppCard(app: CustomAppInfo) -> impl IntoView {
+    let ctx = app_ctx();
     let id = app.id.clone();
     let name = app.name.clone();
     let path = app.path.clone();
     let running = app.running;
     let card_class = if running {
-        "app-card running"
+        "app-card custom running"
     } else {
-        "app-card installed"
+        "app-card custom installed"
+    };
+    let has_tint = app.accent.is_some();
+    let style = app
+        .accent
+        .as_ref()
+        .map(|accent| format!("--accent: {accent};"))
+        .unwrap_or_default();
+    let icon = app.icon.clone();
+    let section_current = store_value(app.section.clone().unwrap_or_default());
+    let sections = move || {
+        ctx.snapshot
+            .get()
+            .map(|snapshot| snapshot.settings.app_sections)
+            .unwrap_or_default()
     };
 
     let launch_id = id.clone();
@@ -1012,9 +1396,10 @@ fn CustomAppCard(app: CustomAppInfo) -> impl IntoView {
     let folder_id = id.clone();
     let remove_id = id.clone();
     let remove_name = name.clone();
+    let move_id = store_value(id.clone());
 
     view! {
-        <article class=card_class>
+        <article class=card_class class:tinted=has_tint style=style>
             <div class="card-head">
                 <span class=if running { "badge badge-run" } else { "badge badge-local" }>
                     {if running { "EN EJECUCIÓN" } else { "LOCAL" }}
@@ -1022,12 +1407,52 @@ fn CustomAppCard(app: CustomAppInfo) -> impl IntoView {
                 <span class="version">"EXTERNA"</span>
             </div>
             <div class="card-main">
-                <div class="logo-tile"><span class="tile-icon"><Icon name="solid-app"/></span></div>
+                <div class="logo-tile custom-tile">
+                    {match icon {
+                        Some(source) => view! {
+                            <img class="app-icon-img" src=source alt=""/>
+                        }.into_view(),
+                        None => view! {
+                            <span class="tile-icon"><Icon name="solid-app"/></span>
+                        }.into_view(),
+                    }}
+                </div>
                 <div class="card-copy">
                     <div class="app-title"><span>{name.clone()}</span></div>
                     <p class="description mono-dim path-line">{path.clone()}</p>
                 </div>
             </div>
+            <Show when=move || !sections().is_empty()>
+                <div class="card-section">
+                    <span class="card-section-label">"SECCIÓN"</span>
+                    <select
+                        class="input select compact"
+                        aria-label="Mover a otra sección"
+                        prop:value=section_current.get_value()
+                        on:change=move |event| {
+                            let value = event_target_value(&event);
+                            let target = if value.is_empty() { None } else { Some(value) };
+                            let ctx = app_ctx();
+                            ctx.run(
+                                None,
+                                api::set_custom_app_section(move_id.get_value(), target),
+                                move |snapshot| ctx.set_snapshot.set(Some(snapshot)),
+                            );
+                        }
+                    >
+                        <option value="">"SIN SECCIÓN"</option>
+                        {move || {
+                            let current = section_current.get_value();
+                            sections().into_iter().map(move |item| {
+                                let selected = item.id == current;
+                                view! {
+                                    <option value=item.id.clone() selected=selected>{item.name}</option>
+                                }
+                            }).collect_view()
+                        }}
+                    </select>
+                </div>
+            </Show>
             <div class="card-actions">
                 {if running {
                     view! {
@@ -1849,7 +2274,8 @@ pub fn Footer() -> impl IntoView {
     }
 }
 
-const ASCII_SPINNER: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+const DECODE_SYMBOLS: &[char] = &['-', '=', '\\', '/', '<', '>', '_', ':', '|'];
+const DECODE_WORD: &str = "CARGANDO";
 
 fn ascii_bar(percent: f64, width: usize) -> String {
     let filled = ((percent.clamp(0.0, 100.0) / 100.0) * width as f64).round() as usize;
@@ -1857,26 +2283,44 @@ fn ascii_bar(percent: f64, width: usize) -> String {
     format!("[{}{}]", "█".repeat(filled), "░".repeat(width - filled))
 }
 
-fn spinner_signal() -> ReadSignal<usize> {
-    let (frame, set_frame) = create_signal(0usize);
-    let timer = gloo_timers::callback::Interval::new(90, move || {
-        set_frame.update(|value| *value = (*value + 1) % ASCII_SPINNER.len());
+/// Efecto de "decodificación": los caracteres sin resolver ciclan entre
+/// símbolos y se fijan de izquierda a derecha, en bucle.
+fn decode_text(tick: usize) -> String {
+    let target: Vec<char> = DECODE_WORD.chars().collect();
+    let lock = tick % (target.len() + 6);
+    target
+        .iter()
+        .enumerate()
+        .map(|(index, character)| {
+            if *character == ' ' {
+                ' '
+            } else if index < lock {
+                *character
+            } else {
+                DECODE_SYMBOLS[(tick * 3 + index * 5) % DECODE_SYMBOLS.len()]
+            }
+        })
+        .collect()
+}
+
+fn decode_signal() -> ReadSignal<usize> {
+    let (tick, set_tick) = create_signal(0usize);
+    let timer = gloo_timers::callback::Interval::new(75, move || {
+        set_tick.update(|value| *value = value.wrapping_add(1));
     });
-    timer.forget();
-    frame
+    on_cleanup(move || drop(timer));
+    tick
 }
 
 #[component]
 pub fn Loading() -> impl IntoView {
-    let frame = spinner_signal();
+    let tick = decode_signal();
     view! {
         <main class="content">
-            <div class="boot-inline">
-                <div class="boot-mark"><BrandMark size=64/></div>
-                <div class="boot-spinner">{move || ASCII_SPINNER[frame.get() % ASCII_SPINNER.len()]}</div>
-                <span class="boot-title">"CARGANDO ESTADO DEL LAUNCHER"</span>
-                <span class="boot-detail">"Leyendo catálogo, apps instaladas y ajustes…"</span>
-                <pre class="boot-bar">{ascii_bar(0.0, 24)}</pre>
+            <div class="loading-min loading-inline">
+                <span class="loading-kicker">"INFERNAL STUDIO"</span>
+                <div class="loading-decode">{move || decode_text(tick.get())}</div>
+                <span class="loading-detail">"Preparando el launcher…"</span>
             </div>
         </main>
     }
@@ -1885,27 +2329,16 @@ pub fn Loading() -> impl IntoView {
 #[component]
 pub fn LoadingOverlay() -> impl IntoView {
     let ctx = app_ctx();
-    let frame = spinner_signal();
+    let tick = decode_signal();
     view! {
         <Show when=move || ctx.busy.get().is_some()>
             {move || ctx.busy.get().map(|busy| {
-                let spinner = ASCII_SPINNER[frame.get() % ASCII_SPINNER.len()];
-                let percent = ctx
-                    .update_progress
-                    .get()
-                    .map(|progress| progress.percent)
-                    .or(busy.percent);
                 view! {
                     <div class="boot-overlay" role="status" aria-live="polite">
-                        <div class="boot-panel">
-                            <div class="boot-scanline"></div>
-                            <div class="boot-mark"><BrandMark size=84/></div>
-                            <div class="boot-spinner">{spinner}</div>
-                            <div class="boot-title">{busy.title}</div>
-                            <div class="boot-detail">{busy.detail}</div>
-                            <pre class="boot-bar">{ascii_bar(percent.unwrap_or(0.0), 28)}</pre>
-                            <div class="boot-percent">{percent.map(|value| format!("{value:>3.0}%")).unwrap_or_else(|| "--%".to_string())}</div>
-                            <div class="boot-foot">"NO CIERRES ESTA VENTANA · INFERNAL STUDIO"</div>
+                        <div class="loading-min">
+                            <span class="loading-kicker">{busy.title}</span>
+                            <div class="loading-decode">{decode_text(tick.get())}</div>
+                            <span class="loading-detail">{busy.detail}</span>
                         </div>
                     </div>
                 }
