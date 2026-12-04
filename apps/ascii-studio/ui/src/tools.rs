@@ -249,26 +249,41 @@ pub fn flood_fill(ed: &mut crate::editor::Editor, x: usize, y: usize) {
     let tolerance = (ed.opts.tolerance as f32 / 100.0 * 255.0).powi(2) as u32;
     let w = ed.doc.width;
     let h = ed.doc.height;
-    let mut visited = vec![false; w * h];
-    let mut stack = vec![(x, y)];
     let mut count = 0;
-    while let Some((cx, cy)) = stack.pop() {
-        let idx = cy * w + cx;
-        if visited[idx] {
-            continue;
+    if ed.opts.contiguous {
+        let mut visited = vec![false; w * h];
+        let mut stack = vec![(x, y)];
+        while let Some((cx, cy)) = stack.pop() {
+            let idx = cy * w + cx;
+            if visited[idx] {
+                continue;
+            }
+            visited[idx] = true;
+            let c = layer_cell(ed, cx, cy);
+            if c.ch != target.ch || color_distance(c.fg, target.fg) > tolerance {
+                continue;
+            }
+            if !ed.selection.contains(cx, cy, w) {
+                continue;
+            }
+            set_cell(ed, cx, cy, replacement);
+            count += 1;
+            for (nx, ny) in engine::neighbors(cx, cy, w, h) {
+                stack.push((nx, ny));
+            }
         }
-        visited[idx] = true;
-        let c = layer_cell(ed, cx, cy);
-        if c.ch != target.ch || color_distance(c.fg, target.fg) > tolerance {
-            continue;
-        }
-        if !ed.selection.contains(cx, cy, w) {
-            continue;
-        }
-        set_cell(ed, cx, cy, replacement);
-        count += 1;
-        for (nx, ny) in engine::neighbors(cx, cy, w, h) {
-            stack.push((nx, ny));
+    } else {
+        for cy in 0..h {
+            for cx in 0..w {
+                if !ed.selection.contains(cx, cy, w) {
+                    continue;
+                }
+                let c = layer_cell(ed, cx, cy);
+                if c.ch == target.ch && color_distance(c.fg, target.fg) <= tolerance {
+                    set_cell(ed, cx, cy, replacement);
+                    count += 1;
+                }
+            }
         }
     }
     ed.status = format!("Relleno: {count} celdas");
@@ -356,7 +371,6 @@ pub fn apply_gradient(ed: &mut crate::editor::Editor, x0: i32, y0: i32, x1: i32,
     };
     let fg = ed.opts.fg;
     let bg = ed.opts.bg;
-    let a = ed.opts.ch;
     for y in 0..h {
         for x in 0..w {
             if !ed.selection.contains(x, y, w) {
@@ -366,7 +380,7 @@ pub fn apply_gradient(ed: &mut crate::editor::Editor, x0: i32, y0: i32, x1: i32,
             let py = y as f32 - y0 as f32;
             let t = ((px * vx + py * vy) / len2).clamp(0.0, 1.0);
             let gi = ramp[(t * 255.0) as usize];
-            let ch = if a == ' ' { chars[gi] } else { a };
+            let ch = chars[gi];
             let color = engine::lerp_color(fg, bg, t);
             set_cell(
                 ed,

@@ -56,6 +56,30 @@ await invoke('uninstall_app', { id: 'ascii-video', version: null });
 - Con `app_colors = false`, la tarjeta no lleva `tinted` ni `--accent`; el hover
   conserva la iluminación blanca y el icono sigue en escala de grises.
 
+## Comprobaciones de ASCII Studio 3.0
+
+La app vive en `apps/ascii-studio`. El motor está en el frontend wasm; el único
+comando nativo es `save_export`.
+
+- `trunk build --release` en `apps/ascii-studio/ui` y
+  `cargo build -p ascii-studio --features custom-protocol --release` generan
+  `ascii-studio.exe`.
+- Con `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9335` se
+  puede inspeccionar la app Tauri por CDP.
+- Importar `test-scene.png` abre el modal, la vista previa pinta el documento y
+  **Nuevo documento** deja `120×58` celdas y una capa `Imagen`.
+- La varita sobre el sol devuelve ~190 celdas; la selección de objeto responde y
+  el menú **Selección → Quitar fondo de la capa** deja solo el contenido.
+- `Ctrl+Z` deshace el trazo; `Ctrl+Shift+N`, `Ctrl+J` y `Ctrl+M` crean,
+  duplican y fusionan capas.
+- Exportar PNG produce un archivo con firma `\x89PNG`, TXT tiene
+  `ancho×alto` caracteres, y el proyecto `.ascs.json` se reabre con el mismo
+  tamaño y capas.
+- En escritorio, exportar abre el diálogo nativo **Guardar desde ASCII Studio**;
+  el comando devuelve la ruta y escribe los bytes.
+- El catálogo del launcher muestra `ascii-studio:3.0.0` y el ZIP portable
+  contiene `ascii-studio.exe`.
+
 ## Limpieza
 
 Cierra el launcher, borra `%INFERNAL_DATA_ROOT%` y elimina los accesos de

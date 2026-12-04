@@ -84,7 +84,6 @@ pub fn OptionsBar() -> impl IntoView {
                 {char_field(&ctx_body, opts.ch)}
             }.into_view(),
             Tool::Move => view! {
-                {check_box(&ctx_body, "Mover toda la capa", true, |_, _| {})}
                 <span class="opt-hint">"Arrastra el lienzo para desplazar el contenido de la capa activa."</span>
             }.into_view(),
             Tool::RectSelect | Tool::Lasso => view! {

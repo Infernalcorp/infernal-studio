@@ -5,6 +5,12 @@ Está escrito en Rust: motor de conversión, celdas, capas, selecciones, histori
 exportadores; la interfaz es Leptos (CSR → WebAssembly) sobre Canvas2D, sin
 dependencias de Python.
 
+## Capturas
+
+| Inicio | Importación | Editor |
+| --- | --- | --- |
+| ![Inicio](docs/welcome.png) | ![Importar](docs/import.png) | ![Editor](docs/editor.png) |
+
 ## Qué incluye esta versión
 
 - **Shell de edición**: barra de menús, barra de opciones contextual, caja de
