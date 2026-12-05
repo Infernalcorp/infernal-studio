@@ -51,14 +51,15 @@
 - [x] Publicación automática de releases con GitHub Actions.
 - [x] Actualización silenciosa con verificación SHA-256.
 - [ ] Instalador MSI además de NSIS.
-- [x] Primeras apps propias publicadas en el catálogo (ASCII Video Studio 2.2.0).
+- [x] Primeras apps propias publicadas en el catálogo (ASCII Studio, repo propio).
 
 ## Fase 6 — Ecosistema de apps
 
 - [x] Pestaña MIS APPS para ejecutables locales.
 - [x] Accesos directos en Escritorio y Menú Inicio que abren vía launcher.
 - [x] Catálogo público con la primera app.
-- [x] Release automática de la app (`ascii-vX.Y.Z`).
+- [x] Release automática de la app (`ascii-studio-vX.Y.Z`) desde su repositorio.
+- [x] Plantilla de release y guía para apps nuevas (`docs/nueva-app.md`).
 
 ## Fase 7 — Madurez y calidad
 
@@ -85,6 +86,8 @@
 - [x] Selección rectangular, lazo, varita, objeto, feather y quitar fondo.
 - [x] Exportación PNG/TXT/HTML/SVG/ANSI y proyecto `.ascs.json`.
 - [x] Guardado nativo, icono propio y release 3.0.0 para el catálogo.
-- [ ] Vídeo: decodificación ffmpeg, timeline, keyframes y export MP4/GIF/WebM.
+- [x] Vídeo MVP en ASCII Studio 3.1: importación local sin ffmpeg, reproducción,
+  bucle/velocidad y export GIF + fotograma actual.
+- [ ] Vídeo 3.2: export MP4/WebM, timeline, keyframes y onion skin.
 - [ ] Editor de glifos y efectos no destructivos.
 - [ ] Port completo del motor Python y paridad de presets.
