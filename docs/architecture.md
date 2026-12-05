@@ -125,6 +125,11 @@ lock de escritura.
 - Vive en su propio repositorio `Infernalcorp/Ascii-studio` (el código Tauri
   está en la raíz: `ui/` + `src-tauri/`). Se distribuye con releases
   `ascii-studio-v*` y actualiza el catálogo central automáticamente.
+- La 3.3 («Forge») añade interfaz: caja de herramientas flotante/arrastrable y
+  reordenable (posición en `localStorage`), timeline con keyframes arrastrables,
+  onion skin y undo/redo propio de animación. La UI se auditó con la app servida
+  en local; se corrigió el bug de los SVG sin `<path>` que ocultaba todos los
+  iconos.
 - La 3.2 es una sola app para imagen, vídeo y animación: el vídeo se decodifica
   con `<video>` + canvas (sin sidecar de ffmpeg) y la animación se compone a
   partir de objetos con keyframes. `ui/src/anim.rs` define objetos, keyframes y

@@ -90,7 +90,9 @@
   bucle/velocidad y export GIF + fotograma actual.
 - [x] Animación en ASCII Studio 3.2: objetos con keyframes, glifos animados,
   assets integrados, selección/arrastre de objetos y export GIF + WebM.
-- [ ] Animación 3.3: timeline visual con arrastre de keyframes, onion skin,
-  audio y más presets.
+- [x] Animación en ASCII Studio 3.3 «Forge»: caja de herramientas flotante y
+  reordenable, timeline con keyframes arrastrables, onion skin, undo/redo de
+  animación e iconos arreglados de raíz.
+- [ ] Animación 3.4: MP4, segmentación de vídeo y más presets.
 - [ ] Editor de glifos y efectos no destructivos.
 - [ ] Port completo del motor Python y paridad de presets.
