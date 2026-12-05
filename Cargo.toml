@@ -5,9 +5,8 @@ members = [
   "shared/infernal-hub",
   "shared/infernal-cli",
   "launcher/src-tauri",
-  "apps/ascii-studio/src-tauri",
 ]
-exclude = ["launcher/ui", "apps/ascii-studio/ui"]
+exclude = ["launcher/ui"]
 
 [workspace.package]
 version = "0.1.0"

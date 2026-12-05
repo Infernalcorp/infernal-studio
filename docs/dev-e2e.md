@@ -58,10 +58,11 @@ await invoke('uninstall_app', { id: 'ascii-video', version: null });
 
 ## Comprobaciones de ASCII Studio 3.0
 
-La app vive en `apps/ascii-studio`. El motor está en el frontend wasm; el único
-comando nativo es `save_export`.
+La app vive en su propio repositorio `Infernalcorp/Ascii-studio` (raíz del repo:
+`ui/` + `src-tauri/`). El motor está en el frontend wasm; el único comando
+nativo es `save_export`.
 
-- `trunk build --release` en `apps/ascii-studio/ui` y
+- `trunk build --release` en `ui` y
   `cargo build -p ascii-studio --features custom-protocol --release` generan
   `ascii-studio.exe`.
 - Con `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9335` se

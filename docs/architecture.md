@@ -110,7 +110,9 @@ lock de escritura.
 
 ## ASCII Studio
 
-- Vive en `apps/ascii-studio`: UI Leptos (CSR → WASM) y shell Tauri propio.
+- Vive en su propio repositorio `Infernalcorp/Ascii-studio` (el código Tauri
+  está en la raíz: `ui/` + `src-tauri/`). Se distribuye con releases
+  `ascii-studio-v*` y actualiza el catálogo central automáticamente.
 - El motor completo está en el frontend Rust: glifos medidos con la fuente real,
   conversión shape-match/tonos/bloques/braille/bordes, capas, selecciones e
   historial. La UI solo dibuja con Canvas2D y traduce gestos.
