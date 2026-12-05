@@ -3,6 +3,18 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/);
 el proyecto usa SemVer.
 
+## [0.9.1] — 2026-12-05
+
+### Cambiado
+
+- **Catálogo unificado**: desaparece la sección «Disponibles». Todas las apps
+  viven en una sola lista con botón contextual en la tarjeta (`ABRIR`,
+  `ACTUALIZAR` o `INSTALAR`).
+- Los filtros pasan a **Todas · Instaladas · Actualizaciones** y el contador
+  muestra `INST · UPD · APPS`.
+- Las apps no instaladas muestran el estado «EN CATÁLOGO» en vez de
+  «DISPONIBLE».
+
 ## [0.9.0] — 2026-12-05
 
 ### Cambiado

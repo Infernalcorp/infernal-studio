@@ -211,15 +211,13 @@ pub fn FilterBar(
             .as_ref()
             .map(|snapshot| build_apps(snapshot).len())
             .unwrap_or(0);
-        let available = total.saturating_sub(installed);
-        (installed, updates, available)
+        (installed, updates, total)
     };
 
     let pill = move |key: &'static str| {
         let label = match key {
             "installed" => "INSTALADAS",
-            "updates" => "ACTUALIZABLES",
-            "available" => "DISPONIBLES",
+            "updates" => "ACTUALIZACIONES",
             _ => "TODAS",
         };
         let class = move || {
@@ -252,7 +250,6 @@ pub fn FilterBar(
                         {pill("all")}
                         {pill("installed")}
                         {pill("updates")}
-                        {pill("available")}
                     </div>
                     <button
                         class=move || if ctx.refreshing.get() { "icon-button refresh spinning" } else { "icon-button refresh" }
@@ -261,8 +258,8 @@ pub fn FilterBar(
                         on:click=move |_| ctx.refresh_catalog(true)
                     ><Icon name="refresh"/></button>
                     <span class="filter-count">{move || {
-                        let (installed, updates, available) = counts();
-                        format!("{installed:02} INST · {updates:02} UPD · {available:02} DISP")
+                        let (installed, updates, total) = counts();
+                        format!("{installed:02} INST · {updates:02} UPD · {total:02} APPS")
                     }}</span>
                 </div>
                 <div class="filter-right">
@@ -347,7 +344,7 @@ pub fn AppCard(app: AppView) -> impl IntoView {
     } else if app.installed {
         "INSTALADA"
     } else {
-        "DISPONIBLE"
+        "EN CATÁLOGO"
     };
     let card_class = if app.running {
         "app-card running"
@@ -628,33 +625,21 @@ pub fn CatalogView(
         match filter.get().as_str() {
             "installed" => apps.retain(|app| app.installed),
             "updates" => apps.retain(|app| app.update_available),
-            "available" => apps.retain(|app| !app.installed),
             _ => {}
         }
         sort_apps(&mut apps, &sort.get());
         apps
     });
 
-    let installed_apps = create_memo(move |_| {
-        filtered
-            .get()
-            .into_iter()
-            .filter(|app| app.installed)
-            .collect::<Vec<_>>()
-    });
-    let available_apps = create_memo(move |_| {
-        filtered
-            .get()
-            .into_iter()
-            .filter(|app| !app.installed)
-            .collect::<Vec<_>>()
-    });
-    let single = create_memo(move |_| filtered.get());
     let single_title = create_memo(move |_| match filter.get().as_str() {
         "installed" => "INSTALADAS",
-        "updates" => "ACTUALIZABLES",
-        "available" => "DISPONIBLES",
+        "updates" => "ACTUALIZACIONES",
         _ => "APLICACIONES",
+    });
+    let single_hint = create_memo(move |_| match filter.get().as_str() {
+        "installed" => "EN ESTE EQUIPO",
+        "updates" => "CON VERSIÓN NUEVA",
+        _ => "CATÁLOGO COMPLETO",
     });
 
     let empty_catalog = move || {
@@ -695,13 +680,11 @@ pub fn CatalogView(
                     </div>
                 </section>
             }>
-                <Show when=move || filter.get() == "all">
-                    {app_section("INSTALADAS", "EN ESTE EQUIPO", installed_apps, view)}
-                    {app_section("DISPONIBLES", "EN EL CATÁLOGO", available_apps, view)}
-                </Show>
-                <Show when=move || filter.get() != "all">
-                    {app_section(single_title.get(), "FILTRO ACTIVO", single, view)}
-                </Show>
+                {move || {
+                    let title = single_title.get();
+                    let hint = single_hint.get();
+                    app_section(title, hint, filtered, view).into_view()
+                }}
             </Show>
         </main>
     }
