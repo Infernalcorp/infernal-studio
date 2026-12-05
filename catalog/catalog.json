@@ -1,15 +1,15 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-05T03:18:31Z",
+  "generated_at": "2026-12-05T17:02:53Z",
   "apps": [
     {
       "schema": 1,
       "id": "ascii-studio",
       "name": "ASCII Studio",
-      "version": "3.2.0",
+      "version": "3.3.0",
       "channel": "stable",
       "min_launcher": "0.1.0",
-      "description": "Editor de arte ASCII para imagen, vídeo y animación con capas, selección inteligente, glifos animados y exportación.",
+      "description": "Editor de arte ASCII para imagen, vídeo y animación con capas, glifos animados, timeline y exportación.",
       "subtitle": "IMAGEN · VÍDEO · ANIMACIÓN",
       "icon": "image",
       "repo": "https://github.com/Infernalcorp/Ascii-studio",
@@ -17,13 +17,13 @@
       "entrypoint": "ascii-studio.exe",
       "platforms": {
         "windows-x86_64": {
-          "url": "https://github.com/Infernalcorp/Ascii-studio/releases/download/ascii-studio-v3.2.0/ASCIIStudio-3.2.0-windows-x64.zip",
-          "sha256": "96c0833d9af9001a78e814d5b79fef6edd9366d61624fcb23f831944739eb038",
-          "size": 3237349
+          "url": "https://github.com/Infernalcorp/Ascii-studio/releases/download/ascii-studio-v3.3.0/ASCIIStudio-3.3.0-windows-x64.zip",
+          "sha256": "b6b74b3de9b086cf5fd02ea61e856acdc87f472f3d84d63cf371a153dbf78f12",
+          "size": 3248888
         }
       },
-      "published_at": "2026-12-05T03:18:31Z",
-      "changelog": "Animación ASCII: objetos con keyframes, glifos que rotan y se mezclan, assets integrados, selección de objetos en el lienzo y export GIF/WebM."
+      "published_at": "2026-12-05T17:02:53Z",
+      "changelog": "Forge: iconos arreglados, caja de herramientas flotante y reordenable, timeline con keyframes arrastrables, onion skin, undo/redo de animación y auditoría de UI."
     }
   ]
 }
