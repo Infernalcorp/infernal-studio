@@ -96,6 +96,7 @@
 - [x] Accesibilidad en ASCII Studio 3.4: selector de color propio arrastrable,
   welcome con vídeo y rampas de caracteres configurables.
 - [x] 3.4.1: bienvenida no bloqueante y ventana enfocada al abrir.
+- [x] 3.4.2: import de vídeo sin duración, Esc jerárquico, undo real y modo reordenar.
 - [ ] ASCII Studio 4.0 «Video Lab»: capas, máscaras, timeline multi-pista,
   keyframes de transformación y efectos de entrada/pulso/disolución.
 - [ ] Editor de glifos y efectos no destructivos.

@@ -1,12 +1,12 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-05T18:25:58Z",
+  "generated_at": "2026-12-05T19:29:03Z",
   "apps": [
     {
       "schema": 1,
       "id": "ascii-studio",
       "name": "ASCII Studio",
-      "version": "3.4.1",
+      "version": "3.4.2",
       "channel": "stable",
       "min_launcher": "0.1.0",
       "description": "Editor de arte ASCII para imagen, vídeo y animación con capas, glifos animados, selector de color propio y rampas configurables.",
@@ -17,13 +17,13 @@
       "entrypoint": "ascii-studio.exe",
       "platforms": {
         "windows-x86_64": {
-          "url": "https://github.com/Infernalcorp/Ascii-studio/releases/download/ascii-studio-v3.4.1/ASCIIStudio-3.4.1-windows-x64.zip",
-          "sha256": "4c9643c8218d39c7ac57ccbb0e9ab98e71c1e51e9d5d82aed2c8a69be4f3da94",
-          "size": 3255512
+          "url": "https://github.com/Infernalcorp/Ascii-studio/releases/download/ascii-studio-v3.4.2/ASCIIStudio-3.4.2-windows-x64.zip",
+          "sha256": "5af8f9f3c32178f2e3f3ce2c2f975bc020af0e47c0084203635dcc239d2d4051",
+          "size": 3259260
         }
       },
-      "published_at": "2026-12-05T18:25:58Z",
-      "changelog": "Corregido: la bienvenida ya no bloquea el área de trabajo (clic fuera, X y Esc) y la ventana se muestra enfocada al abrir."
+      "published_at": "2026-12-05T19:29:03Z",
+      "changelog": "Vídeo robusto (WebM/streams sin duración), Esc cierra color y menús, contador real de undo/redo, modo reordenar y steppers."
     }
   ]
 }
