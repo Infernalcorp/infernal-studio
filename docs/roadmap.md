@@ -93,6 +93,9 @@
 - [x] Animación en ASCII Studio 3.3 «Forge»: caja de herramientas flotante y
   reordenable, timeline con keyframes arrastrables, onion skin, undo/redo de
   animación e iconos arreglados de raíz.
-- [ ] Animación 3.4: MP4, segmentación de vídeo y más presets.
+- [x] Accesibilidad en ASCII Studio 3.4: selector de color propio arrastrable,
+  welcome con vídeo y rampas de caracteres configurables.
+- [ ] ASCII Studio 4.0 «Video Lab»: capas, máscaras, timeline multi-pista,
+  keyframes de transformación y efectos de entrada/pulso/disolución.
 - [ ] Editor de glifos y efectos no destructivos.
 - [ ] Port completo del motor Python y paridad de presets.

@@ -1,15 +1,15 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-05T17:02:53Z",
+  "generated_at": "2026-12-05T17:58:11Z",
   "apps": [
     {
       "schema": 1,
       "id": "ascii-studio",
       "name": "ASCII Studio",
-      "version": "3.3.0",
+      "version": "3.4.0",
       "channel": "stable",
       "min_launcher": "0.1.0",
-      "description": "Editor de arte ASCII para imagen, vídeo y animación con capas, glifos animados, timeline y exportación.",
+      "description": "Editor de arte ASCII para imagen, vídeo y animación con capas, glifos animados, selector de color propio y rampas configurables.",
       "subtitle": "IMAGEN · VÍDEO · ANIMACIÓN",
       "icon": "image",
       "repo": "https://github.com/Infernalcorp/Ascii-studio",
@@ -17,13 +17,13 @@
       "entrypoint": "ascii-studio.exe",
       "platforms": {
         "windows-x86_64": {
-          "url": "https://github.com/Infernalcorp/Ascii-studio/releases/download/ascii-studio-v3.3.0/ASCIIStudio-3.3.0-windows-x64.zip",
-          "sha256": "b6b74b3de9b086cf5fd02ea61e856acdc87f472f3d84d63cf371a153dbf78f12",
-          "size": 3248888
+          "url": "https://github.com/Infernalcorp/Ascii-studio/releases/download/ascii-studio-v3.4.0/ASCIIStudio-3.4.0-windows-x64.zip",
+          "sha256": "7867d62f1ad9262261648100836271e55ba6250bb1823ca147bdc811132c3742",
+          "size": 3254188
         }
       },
-      "published_at": "2026-12-05T17:02:53Z",
-      "changelog": "Forge: iconos arreglados, caja de herramientas flotante y reordenable, timeline con keyframes arrastrables, onion skin, undo/redo de animación y auditoría de UI."
+      "published_at": "2026-12-05T17:58:11Z",
+      "changelog": "Selector de color propio arrastrable, welcome con Abrir vídeo y detección de tipo, y editor de rampas de caracteres con presets y preview."
     }
   ]
 }

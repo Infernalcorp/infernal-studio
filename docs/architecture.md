@@ -125,6 +125,10 @@ lock de escritura.
 - Vive en su propio repositorio `Infernalcorp/Ascii-studio` (el código Tauri
   está en la raíz: `ui/` + `src-tauri/`). Se distribuye con releases
   `ascii-studio-v*` y actualiza el catálogo central automáticamente.
+- La 3.4 cierra la accesibilidad de entrada: selector de color propio
+  (overlay HS arrastrable, sin diálogo nativo), welcome con imagen/vídeo y
+  rampas de caracteres con presets. La 4.0 «Video Lab» añadirá composición por
+  capas, máscaras y timeline multi-pista.
 - La 3.3 («Forge») añade interfaz: caja de herramientas flotante/arrastrable y
   reordenable (posición en `localStorage`), timeline con keyframes arrastrables,
   onion skin y undo/redo propio de animación. La UI se auditó con la app servida
