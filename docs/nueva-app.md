@@ -29,7 +29,7 @@ Reglas:
 2. Copiar la estructura Tauri de referencia (ver más abajo).
 3. Copiar `docs/templates/release-app.yml` a `.github/workflows/release.yml`.
 4. Sustituir los marcadores `__...__`.
-5. Crear el logo ASCII en `assets/logos/`.
+5. Crear el logo ASCII en `infernal-studio/assets/logos/` (repo del launcher).
 6. Añadir el secret `CATALOG_TOKEN`.
 7. Subir el código y empujar el tag `<id>-v<versión>`.
 8. Verificar la release y el commit del catálogo.
@@ -46,7 +46,6 @@ Reglas:
   src-tauri/            Shell Tauri 2
     Cargo.toml
     tauri.conf.json
-  assets/logos/         Logo ASCII de la app
   apps/                 (opcional) código legacy que no se publica
   README.md
   LICENSE
