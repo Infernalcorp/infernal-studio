@@ -108,16 +108,34 @@ lock de escritura.
 - Las apps que coinciden con un catálogo de Infernal Studio o del usuario sí se
   actualizan desde el launcher con el flujo normal.
 
+## Repositorios
+
+- Este repositorio contiene el launcher, el catálogo central y los crates
+  compartidos (`infernal-protocol`, `infernal-hub`, `infernal-cli`). Nunca
+  compila ni publica apps.
+- Cada app vive en su propio repositorio y se publica con tags `<id>-v*`.
+  El workflow de la app crea la release y actualiza
+  `catalog/catalog.json` mediante `CATALOG_TOKEN`.
+- El launcher sigue publicándose desde este repositorio con tags `launcher-v*`.
+- Guía paso a paso y plantilla de workflow: [`nueva-app.md`](nueva-app.md) y
+  [`templates/release-app.yml`](templates/release-app.yml).
+
 ## ASCII Studio
 
 - Vive en su propio repositorio `Infernalcorp/Ascii-studio` (el código Tauri
   está en la raíz: `ui/` + `src-tauri/`). Se distribuye con releases
   `ascii-studio-v*` y actualiza el catálogo central automáticamente.
+- La 3.1 es una sola app para imagen y vídeo: el vídeo se decodifica con
+  `<video>` + canvas (sin sidecar de ffmpeg), se convierte con el mismo motor
+  de imagen y se reproduce copiando cada fotograma al documento activo.
+  `ui/src/video.rs` define el modelo y `ui/src/io.rs` captura los frames y
+  exporta GIF animado.
 - El motor completo está en el frontend Rust: glifos medidos con la fuente real,
   conversión shape-match/tonos/bloques/braille/bordes, capas, selecciones e
   historial. La UI solo dibuja con Canvas2D y traduce gestos.
 - El documento `.ascs.json` guarda celdas, capas, selección y ajustes; los
-  exportadores producen PNG, TXT, HTML, SVG y ANSI sin backend.
+  exportadores producen PNG, TXT, HTML, SVG y ANSI sin backend. El GIF animado
+  usa todos los fotogramas capturados del vídeo.
 - El único comando Tauri es `save_export`: recibe el archivo en base64 y usa el
   diálogo nativo de Windows. En el navegador se descarga con un `blob:` URL.
 

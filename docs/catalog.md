@@ -67,6 +67,11 @@ cargo run -p infernal-cli -- catalog check catalog/catalog.json
 
 ## Publicar una app
 
+Si la app vive en su propio repositorio (modelo recomendado), sigue
+[`nueva-app.md`](nueva-app.md): el workflow de la app publica la release y añade
+la entrada al catálogo con `CATALOG_TOKEN`. Si solo quieres añadir una entrada
+ya publicada, el flujo manual es:
+
 1. Compila tu app y crea un ZIP portable cuyo `entrypoint` esté en la raíz.
 2. Publica el ZIP como asset de una release de GitHub.
 3. Añade la entrada al catálogo. La CLI calcula SHA-256 y tamaño del ZIP local:

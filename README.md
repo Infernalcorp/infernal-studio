@@ -141,7 +141,10 @@ cargo clippy --manifest-path launcher/ui/Cargo.toml --target wasm32-unknown-unkn
 
 ## Publicar una app
 
-Consulta [docs/catalog.md](docs/catalog.md). El flujo resumido:
+Consulta [docs/catalog.md](docs/catalog.md) para el catálogo y
+[docs/nueva-app.md](docs/nueva-app.md) para crear una app en su propio
+repositorio con la [plantilla de release](docs/templates/release-app.yml). El
+flujo resumido para añadir una entrada ya publicada:
 
 ```powershell
 # 1. Genera el ZIP de tu app y súbelo a GitHub Releases.

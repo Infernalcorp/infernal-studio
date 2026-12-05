@@ -1,0 +1,162 @@
+# Plantilla de release para una app de Infernal Studio en su propio repositorio.
+#
+# Copia este archivo a `.github/workflows/release.yml` dentro del repositorio de
+# la app y sustituye todos los marcadores `__...__` (tabla en docs/nueva-app.md).
+#
+# Requisitos:
+# - Repositorio público de la app, con el código Tauri en la raíz
+#   (`ui/` con Trunk + Leptos y `src-tauri/`).
+# - El ZIP portable contiene el `.exe` en la raíz.
+# - Secret `CATALOG_TOKEN` en el repositorio de la app: PAT con `contents: write`
+#   sobre `Infernalcorp/infernal-studio`. Sin él la release se publica igual y el
+#   catálogo se actualiza a mano.
+#
+# El tag que dispara el flujo es `__TAG_PREFIX__<versión>`, por ejemplo
+# `mi-app-v1.0.0`.
+
+name: Release __APP_NAME__
+
+on:
+  push:
+    tags:
+      - "__TAG_PREFIX__*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión X.Y.Z"
+        required: true
+        default: "__APP_VERSION__"
+
+permissions:
+  contents: write
+
+env:
+  TAG_PREFIX: "__TAG_PREFIX__"
+  ZIP_PREFIX: "__ZIP_PREFIX__"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            ui
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Trunk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: trunk
+
+      - name: Check UI
+        working-directory: ui
+        run: |
+          cargo clippy --target wasm32-unknown-unknown -- -D warnings
+          trunk build --release
+
+      - name: Build installer
+        run: npx --yes @tauri-apps/cli@2 build
+
+      - name: Package portable ZIP
+        shell: pwsh
+        run: |
+          $prefix = $env:TAG_PREFIX
+          $ref = "${{ github.ref_name }}"
+          if ($ref.StartsWith($prefix)) {
+            $version = $ref.Substring($prefix.Length)
+          } else {
+            $version = "${{ inputs.version }}"
+          }
+          $name = "$env:ZIP_PREFIX-$version-windows-x64"
+          New-Item -ItemType Directory -Force -Path "dist/$name" | Out-Null
+
+          $exe = Get-ChildItem -Path "target/release/__ENTRYPOINT__" -ErrorAction SilentlyContinue
+          if (-not $exe) { $exe = Get-ChildItem -Path "src-tauri/target/release/__ENTRYPOINT__" -ErrorAction SilentlyContinue }
+          if (-not $exe) { throw "No se encontró __ENTRYPOINT__" }
+
+          Copy-Item $exe.FullName "dist/$name/__ENTRYPOINT__"
+          Copy-Item "README.md" "dist/$name/README.md"
+          Copy-Item "LICENSE" "dist/$name/LICENSE"
+          Compress-Archive -Path "dist/$name" -DestinationPath "dist/$name.zip" -CompressionLevel Optimal
+
+          $bundle = "target/release/bundle/nsis"
+          if (-not (Test-Path $bundle)) { $bundle = "src-tauri/target/release/bundle/nsis" }
+          if (Test-Path $bundle) { Get-ChildItem -Path $bundle -Filter *.exe | Copy-Item -Destination dist }
+
+          Remove-Item "dist/SHA256SUMS.txt" -ErrorAction SilentlyContinue
+          Get-ChildItem dist -File | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)" | Out-File -Append -Encoding ascii "dist/SHA256SUMS.txt"
+          }
+          Get-ChildItem dist | Format-Table Name, Length
+
+          "ZIP_NAME=$name.zip" >> $env:GITHUB_ENV
+          "APP_VERSION=$version" >> $env:GITHUB_ENV
+          "RELEASE_TAG=$prefix$version" >> $env:GITHUB_ENV
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          body: |
+            ## __APP_NAME__ ${{ env.APP_VERSION }}
+
+            __RELEASE_BODY__
+
+            ### Descargas
+
+            - **Instalador**: el `.exe` de `dist/` (instalación por usuario).
+            - **Portable**: `${{ env.ZIP_NAME }}` (descomprime y ejecuta
+              `__ENTRYPOINT__`).
+
+            Verifica la descarga con `SHA256SUMS.txt`.
+
+            Se instala y actualiza desde el launcher de Infernal Studio.
+          files: dist/*
+          fail_on_unmatched_files: true
+
+      # Requiere el secret CATALOG_TOKEN (PAT con contents:write sobre
+      # Infernalcorp/infernal-studio). Sin él, la release se publica igual y el
+      # catálogo se puede actualizar a mano (ver docs/nueva-app.md).
+      - name: Update central catalog
+        shell: pwsh
+        env:
+          CATALOG_TOKEN: ${{ secrets.CATALOG_TOKEN }}
+        run: |
+          if (-not $env:CATALOG_TOKEN) {
+            Write-Host "CATALOG_TOKEN no configurado; se omite la actualización del catálogo."
+            exit 0
+          }
+          git clone "https://x-access-token:$env:CATALOG_TOKEN@github.com/Infernalcorp/infernal-studio.git" catalog-repo
+          cd catalog-repo
+          git config user.name "Infernal Bot"
+          git config user.email "bot@infernal.studio"
+          $url = "https://github.com/__OWNER__/__REPO__/releases/download/$env:RELEASE_TAG/$env:ZIP_NAME"
+          cargo run -p infernal-cli -- catalog add `
+            --catalog catalog/catalog.json `
+            --id __APP_ID__ `
+            --name "__APP_NAME__" `
+            --version "$env:APP_VERSION" `
+            --description "__DESCRIPTION__" `
+            --subtitle "__SUBTITLE__" `
+            --icon "__ICON__" `
+            --repo "https://github.com/__OWNER__/__REPO__" `
+            --entrypoint "__ENTRYPOINT__" `
+            --zip "../dist/$env:ZIP_NAME" `
+            --url "$url" `
+            --logo-file "assets/logos/__LOGO_FILE__" `
+            --changelog "__CHANGELOG__"
+          git add catalog/catalog.json
+          git commit -m "catalog: __APP_NAME__ $env:APP_VERSION"
+          git push
