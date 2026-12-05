@@ -107,18 +107,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ascii-studio"
-version = "3.0.0"
-dependencies = [
- "base64 0.22.1",
- "rfd",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
-]
-
-[[package]]
 name = "ashpd"
 version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1995,7 +1983,7 @@ dependencies = [
 
 [[package]]
 name = "infernal-launcher"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "base64 0.22.1",
  "infernal-hub",
