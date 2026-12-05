@@ -1,15 +1,15 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-05T20:51:44Z",
+  "generated_at": "2026-12-05T22:05:59Z",
   "apps": [
     {
       "schema": 1,
       "id": "ascii-studio",
       "name": "ASCII Studio",
-      "version": "3.4.3",
+      "version": "3.5.0",
       "channel": "stable",
       "min_launcher": "0.1.0",
-      "description": "Editor de arte ASCII para imagen, vídeo y animación con capas, glifos animados, selector de color propio y rampas configurables.",
+      "description": "Editor de arte ASCII para imagen, vídeo y animación con timeline de clips, capas, glifos animados y exportación.",
       "subtitle": "IMAGEN · VÍDEO · ANIMACIÓN",
       "icon": "image",
       "repo": "https://github.com/Infernalcorp/Ascii-studio",
@@ -17,13 +17,13 @@
       "entrypoint": "ascii-studio.exe",
       "platforms": {
         "windows-x86_64": {
-          "url": "https://github.com/Infernalcorp/Ascii-studio/releases/download/ascii-studio-v3.4.3/ASCIIStudio-3.4.3-windows-x64.zip",
-          "sha256": "9499c6a3765f20e8c521607daa710554a32774a4f2826fdc2e6a5d8f37df8e5f",
-          "size": 3258680
+          "url": "https://github.com/Infernalcorp/Ascii-studio/releases/download/ascii-studio-v3.5.0/ASCIIStudio-3.5.0-windows-x64.zip",
+          "sha256": "fdd5f218f8a7b23db2313037c746dfb597f4b963adcc9b6d0e484fc82040d855",
+          "size": 3264547
         }
       },
-      "published_at": "2026-12-05T20:51:44Z",
-      "changelog": "Diálogo nativo para abrir archivos, captura de vídeo en tiempo real (fps efectivo, 300 frames), modo rápido y transporte CapCut (Espacio, flechas, J/K/L, Home/End)."
+      "published_at": "2026-12-05T22:05:59Z",
+      "changelog": "Video Lab: timeline estilo CapCut con clips, playhead, cortes (S), borrado, trims, snap y zoom; reproducción y GIF respetan la edición."
     }
   ]
 }

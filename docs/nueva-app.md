@@ -195,11 +195,11 @@ publicada y los assets no cambian.
 | La app no ve la versión nueva | El catálogo remoto aún no se ha actualizado, o el launcher está en caché/offline. Reintenta **Buscar actualizaciones**. |
 | Tag en el commit equivocado | Borra el tag remoto, deja la release como borrador/elimínala, reetiqueta el commit correcto y vuelve a empujar. |
 
-## Referencia real: ASCII Studio 3.4.3
+## Referencia real: ASCII Studio 3.5.0
 
 - Repositorio: `https://github.com/Infernalcorp/Ascii-studio`
-- Tag: `ascii-studio-v3.4.3`
-- ZIP: `ASCIIStudio-3.4.3-windows-x64.zip`
+- Tag: `ascii-studio-v3.5.0`
+- ZIP: `ASCIIStudio-3.5.0-windows-x64.zip`
 - Entrypoint: `ascii-studio.exe`
 - Workflow: `.github/workflows/release.yml`
 - Catálogo: entrada `ascii-studio` en `catalog/catalog.json`
