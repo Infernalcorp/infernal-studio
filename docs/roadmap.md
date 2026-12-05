@@ -88,6 +88,9 @@
 - [x] Guardado nativo, icono propio y release 3.0.0 para el catálogo.
 - [x] Vídeo MVP en ASCII Studio 3.1: importación local sin ffmpeg, reproducción,
   bucle/velocidad y export GIF + fotograma actual.
-- [ ] Vídeo 3.2: export MP4/WebM, timeline, keyframes y onion skin.
+- [x] Animación en ASCII Studio 3.2: objetos con keyframes, glifos animados,
+  assets integrados, selección/arrastre de objetos y export GIF + WebM.
+- [ ] Animación 3.3: timeline visual con arrastre de keyframes, onion skin,
+  audio y más presets.
 - [ ] Editor de glifos y efectos no destructivos.
 - [ ] Port completo del motor Python y paridad de presets.

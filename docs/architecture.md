@@ -125,17 +125,18 @@ lock de escritura.
 - Vive en su propio repositorio `Infernalcorp/Ascii-studio` (el código Tauri
   está en la raíz: `ui/` + `src-tauri/`). Se distribuye con releases
   `ascii-studio-v*` y actualiza el catálogo central automáticamente.
-- La 3.1 es una sola app para imagen y vídeo: el vídeo se decodifica con
-  `<video>` + canvas (sin sidecar de ffmpeg), se convierte con el mismo motor
-  de imagen y se reproduce copiando cada fotograma al documento activo.
-  `ui/src/video.rs` define el modelo y `ui/src/io.rs` captura los frames y
-  exporta GIF animado.
+- La 3.2 es una sola app para imagen, vídeo y animación: el vídeo se decodifica
+  con `<video>` + canvas (sin sidecar de ffmpeg) y la animación se compone a
+  partir de objetos con keyframes. `ui/src/anim.rs` define objetos, keyframes y
+  los modos de glifos animados (mezclar, girar, ola, lluvia, parpadeo); los
+  assets viajan en `ui/assets/anim/*.json` y se incrustan con `include_str!`.
 - El motor completo está en el frontend Rust: glifos medidos con la fuente real,
   conversión shape-match/tonos/bloques/braille/bordes, capas, selecciones e
   historial. La UI solo dibuja con Canvas2D y traduce gestos.
-- El documento `.ascs.json` guarda celdas, capas, selección y ajustes; los
-  exportadores producen PNG, TXT, HTML, SVG y ANSI sin backend. El GIF animado
-  usa todos los fotogramas capturados del vídeo.
+- El documento `.ascs.json` guarda celdas, capas, selección, ajustes y el
+  proyecto de animación; los exportadores producen PNG, TXT, HTML, SVG, ANSI,
+  GIF animado y WebM (grabado con `captureStream` + `MediaRecorder`, sin
+  backend).
 - El único comando Tauri es `save_export`: recibe el archivo en base64 y usa el
   diálogo nativo de Windows. En el navegador se descarga con un `blob:` URL.
 
