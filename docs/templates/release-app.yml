@@ -135,9 +135,12 @@ jobs:
           CATALOG_TOKEN: ${{ secrets.CATALOG_TOKEN }}
         run: |
           if (-not $env:CATALOG_TOKEN) {
-            Write-Host "CATALOG_TOKEN no configurado; se omite la actualización del catálogo."
+            Write-Host "::warning title=Catálogo sin actualizar::CATALOG_TOKEN no configurado en el repositorio; actualiza catalog/catalog.json a mano (cargo run -p infernal-cli -- catalog add ...)."
             exit 0
           }
+          # Nota de versión del catálogo: asunto del commit etiquetado.
+          $changelog = (git log -1 --pretty=%s).Trim()
+          if (-not $changelog) { $changelog = "__APP_NAME__ $env:APP_VERSION" }
           git clone "https://x-access-token:$env:CATALOG_TOKEN@github.com/Infernalcorp/infernal-studio.git" catalog-repo
           cd catalog-repo
           git config user.name "Infernal Bot"
@@ -156,7 +159,7 @@ jobs:
             --zip "../dist/$env:ZIP_NAME" `
             --url "$url" `
             --logo-file "assets/logos/__LOGO_FILE__" `
-            --changelog "__CHANGELOG__"
+            --changelog "$changelog"
           git add catalog/catalog.json
           git commit -m "catalog: __APP_NAME__ $env:APP_VERSION"
           git push

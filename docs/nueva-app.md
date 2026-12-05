@@ -78,13 +78,19 @@ Sustituye estos marcadores:
 | `__ICON__` | Icono integrado | `image` |
 | `__SUBTITLE__` | Lema corto en mayúsculas | `IMAGEN + VÍDEO A ASCII` |
 | `__DESCRIPTION__` | Descripción de una línea | `Editor profesional de arte ASCII…` |
-| `__CHANGELOG__` | Nota de la versión | `Vídeo MVP: …` |
 | `__APP_VERSION__` | Versión por defecto del disparo manual | `3.1.0` |
 | `__RELEASE_BODY__` | Párrafo del cuerpo de la release | `Editor profesional…` |
 | `__LOGO_FILE__` | Archivo dentro de `assets/logos/` | `ascii-studio.txt` |
 
 El prefijo `__TAG_PREFIX__` se usa para calcular la versión desde el tag:
 `ascii-studio-v3.1.0` → `3.1.0`.
+
+La nota que aparece en el catálogo (`changelog`) es el **asunto del commit
+etiquetado**. Al crear el tag, escribe un mensaje de commit claro y en una línea.
+
+Si falta el secret `CATALOG_TOKEN`, el flujo termina con un aviso visible en
+Actions y el catálogo queda desactualizado: actualízalo a mano (ver
+[`catalog.md`](catalog.md)).
 
 ## Versión y tag
 
