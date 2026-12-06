@@ -1,15 +1,15 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-05T22:05:59Z",
+  "generated_at": "2026-12-06T18:05:16Z",
   "apps": [
     {
       "schema": 1,
       "id": "ascii-studio",
       "name": "ASCII Studio",
-      "version": "3.5.0",
+      "version": "3.6.0",
       "channel": "stable",
       "min_launcher": "0.1.0",
-      "description": "Editor de arte ASCII para imagen, vídeo y animación con timeline de clips, capas, glifos animados y exportación.",
+      "description": "Editor de arte ASCII para imagen, vídeo y animación con timeline, keyframes de transformación, capas y exportación.",
       "subtitle": "IMAGEN · VÍDEO · ANIMACIÓN",
       "icon": "image",
       "repo": "https://github.com/Infernalcorp/Ascii-studio",
@@ -17,13 +17,13 @@
       "entrypoint": "ascii-studio.exe",
       "platforms": {
         "windows-x86_64": {
-          "url": "https://github.com/Infernalcorp/Ascii-studio/releases/download/ascii-studio-v3.5.0/ASCIIStudio-3.5.0-windows-x64.zip",
-          "sha256": "fdd5f218f8a7b23db2313037c746dfb597f4b963adcc9b6d0e484fc82040d855",
-          "size": 3264547
+          "url": "https://github.com/Infernalcorp/Ascii-studio/releases/download/ascii-studio-v3.6.0/ASCIIStudio-3.6.0-windows-x64.zip",
+          "sha256": "d049edb5f5e83b5c000b1ae2bbb058241f4afa40bb8b58cd7498f4a7df966e96",
+          "size": 3270021
         }
       },
-      "published_at": "2026-12-05T22:05:59Z",
-      "changelog": "Video Lab: timeline estilo CapCut con clips, playhead, cortes (S), borrado, trims, snap y zoom; reproducción y GIF respetan la edición."
+      "published_at": "2026-12-06T18:05:16Z",
+      "changelog": "Video Lab: keyframes de transformación por clip (escala no uniforme, rotación, shear, alfa) con interpolación, marcadores en el timeline y render/GIF no destructivo."
     }
   ]
 }
