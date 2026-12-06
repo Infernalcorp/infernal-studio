@@ -1,15 +1,15 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-06T18:28:58Z",
+  "generated_at": "2026-12-06T18:46:33Z",
   "apps": [
     {
       "schema": 1,
       "id": "ascii-studio",
       "name": "ASCII Studio",
-      "version": "3.7.0",
+      "version": "3.8.0",
       "channel": "stable",
       "min_launcher": "0.1.0",
-      "description": "Editor de arte ASCII para imagen, vídeo y animación con timeline, keyframes de transformación, máscaras y fondos por clip.",
+      "description": "Editor de arte ASCII para imagen, vídeo y animación con timeline, transformaciones, máscaras y efectos dinámicos por clip.",
       "subtitle": "IMAGEN · VÍDEO · ANIMACIÓN",
       "icon": "image",
       "repo": "https://github.com/Infernalcorp/Ascii-studio",
@@ -17,13 +17,13 @@
       "entrypoint": "ascii-studio.exe",
       "platforms": {
         "windows-x86_64": {
-          "url": "https://github.com/Infernalcorp/Ascii-studio/releases/download/ascii-studio-v3.7.0/ASCIIStudio-3.7.0-windows-x64.zip",
-          "sha256": "8a96e72d59ed581f97b5ac53b3ff2f8df2bc95c849ab315f4bc311f8d89c3b3c",
-          "size": 3273577
+          "url": "https://github.com/Infernalcorp/Ascii-studio/releases/download/ascii-studio-v3.8.0/ASCIIStudio-3.8.0-windows-x64.zip",
+          "sha256": "abe3b04e60ff58cf1b91c114b4a640cc70eafbf3f6e5a78295ff96fd7f0ea523",
+          "size": 3276784
         }
       },
-      "published_at": "2026-12-06T18:28:58Z",
-      "changelog": "Video Lab: máscaras elipse/rectángulo por clip (centro, tamaño, suavizado) y fondo sólido; el ASCII queda solo en la región elegida y se respeta en render, reproducción y GIF."
+      "published_at": "2026-12-06T18:46:33Z",
+      "changelog": "Video Lab: efectos dinámicos por clip — GrowIn (entrada escalada), Pulse (latido) y Dissolve (partículas), con duración, intensidad y semilla; insignia en el timeline y export/GIF incluidos."
     }
   ]
 }
