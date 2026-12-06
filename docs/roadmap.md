@@ -99,7 +99,8 @@
 - [x] 3.4.2: import de vídeo sin duración, Esc jerárquico, undo real y modo reordenar.
 - [x] 3.4.3: diálogo nativo de archivos, captura de vídeo en tiempo real y transporte CapCut.
 - [x] 3.5.0 «Video Lab · timeline»: clips, playhead, cortes, trims, snap y zoom.
-- [ ] 4.0: capas/máscaras, keyframes de transformación y efectos dinámicos.
+- [x] 3.6.0 «Video Lab · transformaciones»: keyframes de escala no uniforme, rotación, shear y alfa por clip.
+- [ ] 4.0: capas/máscaras, efectos dinámicos y export avanzado.
 - [ ] ASCII Studio 4.0 «Video Lab»: capas, máscaras, timeline multi-pista,
   keyframes de transformación y efectos de entrada/pulso/disolución.
 - [ ] Editor de glifos y efectos no destructivos.

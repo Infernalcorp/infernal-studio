@@ -125,6 +125,9 @@ lock de escritura.
 - Vive en su propio repositorio `Infernalcorp/Ascii-studio` (el código Tauri
   está en la raíz: `ui/` + `src-tauri/`). Se distribuye con releases
   `ascii-studio-v*` y actualiza el catálogo central automáticamente.
+- La 3.5 añade el timeline de vídeo (clips, cortes, trims, snap) y la 3.6 los
+  keyframes de transformación por clip (escala no uniforme, rotación, shear,
+  alfa) aplicados al ASCII de forma no destructiva.
 - La 3.4 cierra la accesibilidad de entrada: selector de color propio
   (overlay HS arrastrable, sin diálogo nativo), welcome con imagen/vídeo y
   rampas de caracteres con presets. La 4.0 «Video Lab» añadirá composición por
