@@ -1,15 +1,15 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-06T18:05:16Z",
+  "generated_at": "2026-12-06T18:28:58Z",
   "apps": [
     {
       "schema": 1,
       "id": "ascii-studio",
       "name": "ASCII Studio",
-      "version": "3.6.0",
+      "version": "3.7.0",
       "channel": "stable",
       "min_launcher": "0.1.0",
-      "description": "Editor de arte ASCII para imagen, vídeo y animación con timeline, keyframes de transformación, capas y exportación.",
+      "description": "Editor de arte ASCII para imagen, vídeo y animación con timeline, keyframes de transformación, máscaras y fondos por clip.",
       "subtitle": "IMAGEN · VÍDEO · ANIMACIÓN",
       "icon": "image",
       "repo": "https://github.com/Infernalcorp/Ascii-studio",
@@ -17,13 +17,13 @@
       "entrypoint": "ascii-studio.exe",
       "platforms": {
         "windows-x86_64": {
-          "url": "https://github.com/Infernalcorp/Ascii-studio/releases/download/ascii-studio-v3.6.0/ASCIIStudio-3.6.0-windows-x64.zip",
-          "sha256": "d049edb5f5e83b5c000b1ae2bbb058241f4afa40bb8b58cd7498f4a7df966e96",
-          "size": 3270021
+          "url": "https://github.com/Infernalcorp/Ascii-studio/releases/download/ascii-studio-v3.7.0/ASCIIStudio-3.7.0-windows-x64.zip",
+          "sha256": "8a96e72d59ed581f97b5ac53b3ff2f8df2bc95c849ab315f4bc311f8d89c3b3c",
+          "size": 3273577
         }
       },
-      "published_at": "2026-12-06T18:05:16Z",
-      "changelog": "Video Lab: keyframes de transformación por clip (escala no uniforme, rotación, shear, alfa) con interpolación, marcadores en el timeline y render/GIF no destructivo."
+      "published_at": "2026-12-06T18:28:58Z",
+      "changelog": "Video Lab: máscaras elipse/rectángulo por clip (centro, tamaño, suavizado) y fondo sólido; el ASCII queda solo en la región elegida y se respeta en render, reproducción y GIF."
     }
   ]
 }
