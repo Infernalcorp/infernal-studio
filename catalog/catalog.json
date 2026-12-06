@@ -1,15 +1,15 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-06T18:46:33Z",
+  "generated_at": "2026-12-06T19:13:38Z",
   "apps": [
     {
       "schema": 1,
       "id": "ascii-studio",
       "name": "ASCII Studio",
-      "version": "3.8.0",
+      "version": "3.9.0",
       "channel": "stable",
       "min_launcher": "0.1.0",
-      "description": "Editor de arte ASCII para imagen, vídeo y animación con timeline, transformaciones, máscaras y efectos dinámicos por clip.",
+      "description": "Editor de arte ASCII para imagen, vídeo y animación con timeline multi-pista, transformaciones, máscaras y efectos dinámicos por clip.",
       "subtitle": "IMAGEN · VÍDEO · ANIMACIÓN",
       "icon": "image",
       "repo": "https://github.com/Infernalcorp/Ascii-studio",
@@ -17,13 +17,13 @@
       "entrypoint": "ascii-studio.exe",
       "platforms": {
         "windows-x86_64": {
-          "url": "https://github.com/Infernalcorp/Ascii-studio/releases/download/ascii-studio-v3.8.0/ASCIIStudio-3.8.0-windows-x64.zip",
-          "sha256": "abe3b04e60ff58cf1b91c114b4a640cc70eafbf3f6e5a78295ff96fd7f0ea523",
-          "size": 3276784
+          "url": "https://github.com/Infernalcorp/Ascii-studio/releases/download/ascii-studio-v3.9.0/ASCIIStudio-3.9.0-windows-x64.zip",
+          "sha256": "39225065f7ba941dfb1f75c4d3380b2bc4301286c7b81ff5349b675abf104f07",
+          "size": 3280079
         }
       },
-      "published_at": "2026-12-06T18:46:33Z",
-      "changelog": "Video Lab: efectos dinámicos por clip — GrowIn (entrada escalada), Pulse (latido) y Dissolve (partículas), con duración, intensidad y semilla; insignia en el timeline y export/GIF incluidos."
+      "published_at": "2026-12-06T19:13:38Z",
+      "changelog": "Video Lab: timeline multi-pista (hasta 8 pistas) con composición de abajo arriba; cada clip conserva transformación, máscara, fondo y efecto, y el render/GIF componen todas las pistas."
     }
   ]
 }
