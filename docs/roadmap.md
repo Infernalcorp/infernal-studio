@@ -102,7 +102,8 @@
 - [x] 3.6.0 «Video Lab · transformaciones»: keyframes de escala no uniforme, rotación, shear y alfa por clip.
 - [x] 3.7.0 «Video Lab · máscaras y fondos»: máscara elipse/rectángulo por clip y fondo sólido.
 - [x] 3.8.0 «Video Lab · efectos dinámicos»: GrowIn, Pulse y Dissolve por clip.
-- [ ] 4.0: capas, timeline multi-pista y export avanzado.
+- [x] 3.9.0 «Video Lab · multi-pista»: composición de clips en hasta 8 pistas.
+- [ ] 4.0: capas de texto/sólido y export avanzado.
 - [ ] ASCII Studio 4.0 «Video Lab»: capas, timeline multi-pista y efectos de
   entrada/pulso/disolución.
 - [ ] Editor de glifos y efectos no destructivos.

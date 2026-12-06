@@ -129,7 +129,7 @@ lock de escritura.
   keyframes de transformación por clip (escala no uniforme, rotación, shear,
   alfa) aplicados al ASCII de forma no destructiva. La 3.7 suma máscaras
   (elipse/rectángulo) y fondo sólido por clip; la 3.8, efectos GrowIn, Pulse y
-  Dissolve.
+  Dissolve. La 3.9 compone hasta 8 pistas en el timeline.
 - La 3.4 cierra la accesibilidad de entrada: selector de color propio
   (overlay HS arrastrable, sin diálogo nativo), welcome con imagen/vídeo y
   rampas de caracteres con presets. La 4.0 «Video Lab» añadirá composición por
