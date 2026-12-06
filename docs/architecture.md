@@ -127,11 +127,12 @@ lock de escritura.
   `ascii-studio-v*` y actualiza el catálogo central automáticamente.
 - La 3.5 añade el timeline de vídeo (clips, cortes, trims, snap) y la 3.6 los
   keyframes de transformación por clip (escala no uniforme, rotación, shear,
-  alfa) aplicados al ASCII de forma no destructiva.
+  alfa) aplicados al ASCII de forma no destructiva. La 3.7 suma máscaras
+  (elipse/rectángulo) y fondo sólido por clip.
 - La 3.4 cierra la accesibilidad de entrada: selector de color propio
   (overlay HS arrastrable, sin diálogo nativo), welcome con imagen/vídeo y
   rampas de caracteres con presets. La 4.0 «Video Lab» añadirá composición por
-  capas, máscaras y timeline multi-pista.
+  capas y timeline multi-pista.
 - La 3.3 («Forge») añade interfaz: caja de herramientas flotante/arrastrable y
   reordenable (posición en `localStorage`), timeline con keyframes arrastrables,
   onion skin y undo/redo propio de animación. La UI se auditó con la app servida
