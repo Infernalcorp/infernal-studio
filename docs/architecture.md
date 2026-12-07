@@ -132,7 +132,7 @@ lock de escritura.
   Dissolve. La 3.9 compone hasta 8 pistas en el timeline y la 4.0 añade capas
   de texto y sólido con arrastre vertical entre pistas. La 4.1 pule la
   auditoría: GIF por lotes con progreso, cierre de animación y menús sin
-  duplicados.
+  duplicados. La 4.1.1 añade fallback del diálogo nativo y sliders fluidos.
 - La 3.4 cierra la accesibilidad de entrada: selector de color propio
   (overlay HS arrastrable, sin diálogo nativo), welcome con imagen/vídeo y
   rampas de caracteres con presets. La 4.0 «Video Lab» añadirá composición por

@@ -105,6 +105,7 @@
 - [x] 3.9.0 «Video Lab · multi-pista»: composición de clips en hasta 8 pistas.
 - [x] 4.0.0 «Video Lab · capas»: capas de texto y sólido, arrastre vertical entre pistas.
 - [x] 4.1.0 «Auditoría y pulido»: GIF sin bloqueo, cierre de animación y menús sin duplicados.
+- [x] 4.1.1 «Escritorio y fluidez»: fallback del diálogo nativo y sliders sin re-render.
 - [ ] Export avanzado (WebM/MP4 con audio opcional y rango).
 - [ ] ASCII Studio 4.0 «Video Lab»: capas, timeline multi-pista y efectos de
   entrada/pulso/disolución.
