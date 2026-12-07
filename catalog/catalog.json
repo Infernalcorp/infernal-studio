@@ -1,15 +1,15 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-07T03:08:29Z",
+  "generated_at": "2026-12-07T14:59:26Z",
   "apps": [
     {
       "schema": 1,
       "id": "ascii-studio",
       "name": "ASCII Studio",
-      "version": "4.0.0",
+      "version": "4.1.0",
       "channel": "stable",
       "min_launcher": "0.1.0",
-      "description": "Editor de arte ASCII para imagen, vídeo y animación con Video Lab: timeline multi-pista, capas de texto y sólido, transformaciones, máscaras y efectos.",
+      "description": "Editor de arte ASCII con Video Lab: timeline multi-pista, capas, transformaciones, máscaras, efectos y exportación.",
       "subtitle": "IMAGEN · VÍDEO · ANIMACIÓN",
       "icon": "image",
       "repo": "https://github.com/Infernalcorp/Ascii-studio",
@@ -17,13 +17,13 @@
       "entrypoint": "ascii-studio.exe",
       "platforms": {
         "windows-x86_64": {
-          "url": "https://github.com/Infernalcorp/Ascii-studio/releases/download/ascii-studio-v4.0.0/ASCIIStudio-4.0.0-windows-x64.zip",
-          "sha256": "bef9890295fdd704f1ed22f430b3b81b067e2eb0038b030af555234a1b9dd967",
-          "size": 3284924
+          "url": "https://github.com/Infernalcorp/Ascii-studio/releases/download/ascii-studio-v4.1.0/ASCIIStudio-4.1.0-windows-x64.zip",
+          "sha256": "acaebfe0db9cede5f9dc4f927d112b2047f498564aa1b9f6af193d8011fbf6ae",
+          "size": 3288540
         }
       },
-      "published_at": "2026-12-07T03:08:29Z",
-      "changelog": "Video Lab 4.0: capas de texto (texto, color, fondo, escala) y sólido en timeline multi-pista, arrastre vertical entre pistas y composición completa con transformaciones, máscaras y efectos."
+      "published_at": "2026-12-07T14:59:26Z",
+      "changelog": "Auditoría y pulido: GIF por lotes sin bloquear la UI con progreso, cierre de animación, menús sin duplicados, feedback en acciones y corrección de errores de consola."
     }
   ]
 }
