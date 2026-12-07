@@ -103,7 +103,8 @@
 - [x] 3.7.0 «Video Lab · máscaras y fondos»: máscara elipse/rectángulo por clip y fondo sólido.
 - [x] 3.8.0 «Video Lab · efectos dinámicos»: GrowIn, Pulse y Dissolve por clip.
 - [x] 3.9.0 «Video Lab · multi-pista»: composición de clips en hasta 8 pistas.
-- [ ] 4.0: capas de texto/sólido y export avanzado.
+- [x] 4.0.0 «Video Lab · capas»: capas de texto y sólido, arrastre vertical entre pistas.
+- [ ] Export avanzado (WebM/MP4 con audio opcional y rango).
 - [ ] ASCII Studio 4.0 «Video Lab»: capas, timeline multi-pista y efectos de
   entrada/pulso/disolución.
 - [ ] Editor de glifos y efectos no destructivos.
