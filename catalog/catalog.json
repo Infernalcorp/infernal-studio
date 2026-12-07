@@ -1,15 +1,15 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-06T19:13:38Z",
+  "generated_at": "2026-12-07T03:08:29Z",
   "apps": [
     {
       "schema": 1,
       "id": "ascii-studio",
       "name": "ASCII Studio",
-      "version": "3.9.0",
+      "version": "4.0.0",
       "channel": "stable",
       "min_launcher": "0.1.0",
-      "description": "Editor de arte ASCII para imagen, vídeo y animación con timeline multi-pista, transformaciones, máscaras y efectos dinámicos por clip.",
+      "description": "Editor de arte ASCII para imagen, vídeo y animación con Video Lab: timeline multi-pista, capas de texto y sólido, transformaciones, máscaras y efectos.",
       "subtitle": "IMAGEN · VÍDEO · ANIMACIÓN",
       "icon": "image",
       "repo": "https://github.com/Infernalcorp/Ascii-studio",
@@ -17,13 +17,13 @@
       "entrypoint": "ascii-studio.exe",
       "platforms": {
         "windows-x86_64": {
-          "url": "https://github.com/Infernalcorp/Ascii-studio/releases/download/ascii-studio-v3.9.0/ASCIIStudio-3.9.0-windows-x64.zip",
-          "sha256": "39225065f7ba941dfb1f75c4d3380b2bc4301286c7b81ff5349b675abf104f07",
-          "size": 3280079
+          "url": "https://github.com/Infernalcorp/Ascii-studio/releases/download/ascii-studio-v4.0.0/ASCIIStudio-4.0.0-windows-x64.zip",
+          "sha256": "bef9890295fdd704f1ed22f430b3b81b067e2eb0038b030af555234a1b9dd967",
+          "size": 3284924
         }
       },
-      "published_at": "2026-12-06T19:13:38Z",
-      "changelog": "Video Lab: timeline multi-pista (hasta 8 pistas) con composición de abajo arriba; cada clip conserva transformación, máscara, fondo y efecto, y el render/GIF componen todas las pistas."
+      "published_at": "2026-12-07T03:08:29Z",
+      "changelog": "Video Lab 4.0: capas de texto (texto, color, fondo, escala) y sólido en timeline multi-pista, arrastre vertical entre pistas y composición completa con transformaciones, máscaras y efectos."
     }
   ]
 }
