@@ -133,6 +133,7 @@ jobs:
         shell: pwsh
         env:
           CATALOG_TOKEN: ${{ secrets.CATALOG_TOKEN }}
+          CATALOG_SIGNING_KEY: ${{ secrets.CATALOG_SIGNING_KEY }}
         run: |
           if (-not $env:CATALOG_TOKEN) {
             Write-Host "::warning title=Catálogo sin actualizar::CATALOG_TOKEN no configurado en el repositorio; actualiza catalog/catalog.json a mano (cargo run -p infernal-cli -- catalog add ...)."
@@ -145,6 +146,14 @@ jobs:
           cd catalog-repo
           git config user.name "Infernal Bot"
           git config user.email "bot@infernal.studio"
+          $signArgs = @()
+          if ($env:CATALOG_SIGNING_KEY) {
+            $keyPath = Join-Path $env:RUNNER_TEMP "catalog-signing.key"
+            Set-Content -Path $keyPath -Value $env:CATALOG_SIGNING_KEY.Trim() -NoNewline
+            $signArgs = @("--sign-key", $keyPath)
+          } else {
+            Write-Host "::warning title=Catálogo sin firma::CATALOG_SIGNING_KEY no configurado; la firma del catálogo quedará obsoleta."
+          }
           $url = "https://github.com/__OWNER__/__REPO__/releases/download/$env:RELEASE_TAG/$env:ZIP_NAME"
           cargo run -p infernal-cli -- catalog add `
             --catalog catalog/catalog.json `
@@ -159,7 +168,7 @@ jobs:
             --zip "../dist/$env:ZIP_NAME" `
             --url "$url" `
             --logo-file "assets/logos/__LOGO_FILE__" `
-            --changelog "$changelog"
-          git add catalog/catalog.json
+            --changelog "$changelog" @signArgs
+          git add catalog/catalog.json catalog/catalog.json.sig
           git commit -m "catalog: __APP_NAME__ $env:APP_VERSION"
           git push

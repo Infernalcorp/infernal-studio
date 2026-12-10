@@ -136,3 +136,28 @@ El launcher consulta
 compara el `tag_name` con su versión. Si hay una release más nueva, abre la
 página de descarga. La firma y actualización silenciosa quedan para la fase de
 distribución.
+## Firma del catálogo
+
+El catálogo de la fuente oficial se publica firmado con **Ed25519**. El launcher
+incrusta la clave pública, descarga `catalog.json.sig` junto al catálogo y
+verifica la firma **antes de parsear** el JSON.
+
+- Clave pública: `catalog/catalog-public-key.hex` (también embebida en
+  `launcher/src-tauri/src/model.rs`).
+- Firma: `catalog/catalog.json.sig`.
+- Clave privada: **nunca** se sube al repositorio. Vive fuera del repo (por
+  ejemplo `%USERPROFILE%\.infernal\catalog-signing.key`) y se respalda aparte.
+
+```powershell
+# Firmar después de cambiar el catálogo
+cargo run -p infernal-cli -- catalog sign --catalog catalog/catalog.json --key $env:USERPROFILE\.infernal\catalog-signing.key
+
+# Verificar (lo que hace CI)
+$key = (Get-Content catalog/catalog-public-key.hex -Raw).Trim()
+cargo run -p infernal-cli -- catalog verify --catalog catalog/catalog.json --signature catalog/catalog.json.sig --public-key $key
+```
+
+`catalog add` acepta `--sign-key` para volver a firmar tras añadir una app. Si
+el catálogo ya está firmado y no se pasa la clave, avisa de que la firma quedó
+obsoleta. Una fuente puede declarar `signature_url`; si lo hace y la firma no es
+válida, el launcher la rechaza y usa la caché anterior.

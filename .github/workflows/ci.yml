@@ -23,6 +23,11 @@ jobs:
         run: cargo test -p infernal-launcher -p infernal-protocol -p infernal-hub
       - name: Catalog contract
         run: cargo run -p infernal-cli -- catalog check catalog/catalog.json
+      - name: Catalog signature
+        shell: pwsh
+        run: |
+          $key = (Get-Content catalog/catalog-public-key.hex -Raw).Trim()
+          cargo run -p infernal-cli -- catalog verify --catalog catalog/catalog.json --signature catalog/catalog.json.sig --public-key $key
 
   wasm:
     runs-on: windows-latest

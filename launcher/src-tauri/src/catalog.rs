@@ -44,16 +44,31 @@ pub fn refresh(app: &AppHandle, force: bool) -> Result<crate::model::Snapshot, S
 
     for source in &sources {
         let cached = cached_etags.get(&source.id).cloned().unwrap_or_default();
-        match infernal_hub::fetch_catalog_conditional(
-            &source.url,
-            cached.etag.as_deref(),
-            cached.last_modified.as_deref(),
-        ) {
+        let fetch = match source.signature_url.as_deref() {
+            Some(signature_url) => infernal_hub::fetch_catalog_signed(
+                &source.url,
+                signature_url,
+                crate::model::CATALOG_PUBLIC_KEY,
+                cached.etag.as_deref(),
+                cached.last_modified.as_deref(),
+            ),
+            None => infernal_hub::fetch_catalog_conditional(
+                &source.url,
+                cached.etag.as_deref(),
+                cached.last_modified.as_deref(),
+            ),
+        };
+        match fetch {
             Ok(Some(fetch)) => {
                 any_ok = true;
-                let ids = fetch.catalog.apps.iter().map(|a| a.id.clone()).collect();
+                let ids = fetch
+                    .catalog
+                    .apps
+                    .iter()
+                    .map(|a| catalog_key(&a.id, &a.channel))
+                    .collect();
                 for manifest in fetch.catalog.apps {
-                    if seen.insert(manifest.id.clone()) {
+                    if seen.insert(catalog_key(&manifest.id, &manifest.channel)) {
                         merged.push(manifest);
                     }
                 }
@@ -147,6 +162,10 @@ pub fn refresh(app: &AppHandle, force: bool) -> Result<crate::model::Snapshot, S
     state::build_snapshot(app)
 }
 
+fn catalog_key(id: &str, channel: &str) -> String {
+    format!("{id}@{channel}")
+}
+
 fn copy_cached(
     previous: &Catalog,
     ids: &[String],
@@ -157,7 +176,11 @@ fn copy_cached(
         if seen.contains(id) {
             continue;
         }
-        if let Some(manifest) = previous.apps.iter().find(|app| &app.id == id) {
+        if let Some(manifest) = previous
+            .apps
+            .iter()
+            .find(|app| &catalog_key(&app.id, &app.channel) == id)
+        {
             seen.insert(id.clone());
             merged.push(manifest.clone());
         }

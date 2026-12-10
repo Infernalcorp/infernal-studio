@@ -127,6 +127,7 @@ pub async fn add_source(
             id,
             name,
             url,
+            signature_url: None,
             channel: channel.unwrap_or_else(|| "stable".to_string()),
             enabled: true,
             priority,
@@ -229,10 +230,21 @@ pub fn update_all(app: AppHandle) -> Result<Vec<JobInfo>, String> {
     };
     let mut jobs = Vec::new();
     for app_installed in installed {
+        let channel = app_installed
+            .manifest
+            .as_ref()
+            .map(|manifest| manifest.channel.as_str())
+            .unwrap_or("stable");
         let Some(manifest) = catalog
             .apps
             .iter()
-            .find(|manifest| manifest.id == app_installed.id)
+            .find(|manifest| manifest.id == app_installed.id && manifest.channel == channel)
+            .or_else(|| {
+                catalog
+                    .apps
+                    .iter()
+                    .find(|manifest| manifest.id == app_installed.id)
+            })
         else {
             continue;
         };
@@ -1394,10 +1406,12 @@ fn slug(name: &str) -> String {
 fn begin_install(app: &AppHandle, id: &str, kind: &str) -> Result<JobInfo, String> {
     let state = app.state::<AppState>();
     let catalog = state.catalog.read().unwrap().catalog.clone();
+    let channel = state.settings().channel;
     let manifest = catalog
         .apps
         .iter()
-        .find(|manifest| manifest.id == id)
+        .filter(|manifest| manifest.id == id)
+        .min_by_key(|manifest| if manifest.channel == channel { 0 } else { 1 })
         .cloned()
         .ok_or_else(|| format!("{id} no está en el catálogo."))?;
     manifest.validate().map_err(|error| error.to_string())?;

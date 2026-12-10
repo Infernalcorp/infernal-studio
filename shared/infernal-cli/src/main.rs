@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand};
@@ -34,6 +34,32 @@ enum CatalogCommand {
     Check { path: PathBuf },
     /// Añade o actualiza una app a partir de un ZIP local.
     Add(AddArgs),
+    /// Firma el catálogo con una clave privada Ed25519 en hexadecimal.
+    Sign {
+        #[arg(long, default_value = "catalog/catalog.json")]
+        catalog: PathBuf,
+        /// Archivo con la clave privada (32 bytes en hexadecimal).
+        #[arg(long)]
+        key: PathBuf,
+        /// Firma de salida. Por defecto `<catálogo>.sig`.
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+    /// Verifica la firma Ed25519 del catálogo.
+    Verify {
+        #[arg(long, default_value = "catalog/catalog.json")]
+        catalog: PathBuf,
+        #[arg(long, default_value = "catalog/catalog.json.sig")]
+        signature: PathBuf,
+        /// Clave pública Ed25519 en hexadecimal.
+        #[arg(long)]
+        public_key: String,
+    },
+    /// Muestra la clave pública de una clave privada.
+    PublicKey {
+        #[arg(long)]
+        key: PathBuf,
+    },
 }
 
 #[derive(clap::Args)]
@@ -75,6 +101,9 @@ struct AddArgs {
     logo_file: Option<PathBuf>,
     #[arg(long, default_value = "")]
     changelog: String,
+    /// Clave privada Ed25519 para volver a firmar el catálogo tras editarlo.
+    #[arg(long)]
+    sign_key: Option<PathBuf>,
 }
 
 #[derive(Subcommand)]
@@ -146,7 +175,52 @@ fn catalog_command(command: CatalogCommand) -> Result<()> {
             Ok(())
         }
         CatalogCommand::Add(args) => add_app(args),
+        CatalogCommand::Sign { catalog, key, out } => sign_catalog_file(&catalog, &key, out.as_deref()),
+        CatalogCommand::Verify {
+            catalog,
+            signature,
+            public_key,
+        } => verify_catalog_file(&catalog, &signature, &public_key),
+        CatalogCommand::PublicKey { key } => {
+            let secret = std::fs::read_to_string(&key)
+                .with_context(|| format!("no se pudo leer {}", key.display()))?;
+            println!("{}", hub::public_key_from_secret(secret.trim())?);
+            Ok(())
+        }
     }
+}
+
+fn signature_path(catalog: &Path) -> PathBuf {
+    let mut name = catalog.file_name().unwrap_or_default().to_os_string();
+    name.push(".sig");
+    catalog.with_file_name(name)
+}
+
+fn sign_catalog_file(catalog: &Path, key: &Path, out: Option<&Path>) -> Result<()> {
+    let raw = std::fs::read(catalog)
+        .with_context(|| format!("no se pudo leer {}", catalog.display()))?;
+    let secret = std::fs::read_to_string(key)
+        .with_context(|| format!("no se pudo leer {}", key.display()))?;
+    let signature = hub::sign_catalog(&raw, secret.trim())?;
+    let out = out.map(Path::to_path_buf).unwrap_or_else(|| signature_path(catalog));
+    if let Some(parent) = out.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(&out, format!("{signature}\n"))
+        .with_context(|| format!("no se pudo escribir {}", out.display()))?;
+    println!("[OK] firma escrita en {}", out.display());
+    Ok(())
+}
+
+fn verify_catalog_file(catalog: &Path, signature: &Path, public_key: &str) -> Result<()> {
+    let raw = std::fs::read(catalog)
+        .with_context(|| format!("no se pudo leer {}", catalog.display()))?;
+    let signature = std::fs::read_to_string(signature)
+        .with_context(|| format!("no se pudo leer {}", signature.display()))?;
+    hub::verify_catalog_signature(&raw, signature.trim(), public_key)
+        .map_err(|error| anyhow::anyhow!("firma inválida: {error}"))?;
+    println!("[OK] firma válida para {}", catalog.display());
+    Ok(())
 }
 
 fn add_app(args: AddArgs) -> Result<()> {
@@ -222,6 +296,11 @@ fn add_app(args: AddArgs) -> Result<()> {
         args.version,
         args.catalog.display()
     );
+    if let Some(key) = args.sign_key.as_deref() {
+        sign_catalog_file(&args.catalog, key, None)?;
+    } else if signature_path(&args.catalog).exists() {
+        println!("[WARN] el catálogo está firmado; vuelve a firmarlo con --sign-key o la firma quedará obsoleta.");
+    }
     Ok(())
 }
 

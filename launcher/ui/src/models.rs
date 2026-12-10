@@ -41,6 +41,8 @@ pub struct Settings {
     pub onboarded: bool,
     pub app_colors: bool,
     pub app_sections: Vec<AppSection>,
+    #[serde(default = "default_channel")]
+    pub channel: String,
 }
 
 impl Default for Settings {
@@ -62,6 +64,7 @@ impl Default for Settings {
             onboarded: false,
             app_colors: true,
             app_sections: Vec::new(),
+            channel: "stable".to_string(),
         }
     }
 }
@@ -74,6 +77,8 @@ pub struct SourceInfo {
     pub channel: String,
     pub enabled: bool,
     pub priority: u32,
+    #[serde(default)]
+    pub signed: bool,
     #[serde(default)]
     pub error: Option<String>,
 }
@@ -219,6 +224,7 @@ pub struct AppView {
     pub logo: String,
     pub repo: String,
     pub entrypoint: String,
+    pub channel: String,
     pub version: String,
     pub latest_version: Option<String>,
     pub installed_version: Option<String>,
@@ -291,6 +297,16 @@ impl AppView {
                 .as_ref()
                 .map(|manifest| manifest.entrypoint.clone())
                 .unwrap_or_default(),
+            channel: manifest
+                .as_ref()
+                .map(|manifest| manifest.channel.clone())
+                .or_else(|| {
+                    installed
+                        .as_ref()
+                        .and_then(|installed| installed.manifest.as_ref())
+                        .map(|manifest| manifest.channel.clone())
+                })
+                .unwrap_or_else(|| "stable".to_string()),
             version: latest_version
                 .clone()
                 .or_else(|| installed_version.clone())
@@ -316,9 +332,22 @@ impl AppView {
     }
 }
 
-pub fn build_apps(snapshot: &Snapshot) -> Vec<AppView> {
-    let mut apps = Vec::new();
+pub fn build_apps(snapshot: &Snapshot, channel: &str) -> Vec<AppView> {
+    // El catálogo puede traer la misma app en stable y nightly: se muestra una
+    // sola tarjeta, la del canal elegido (o la única que exista).
+    let mut selected: Vec<&AppManifest> = Vec::new();
     for manifest in &snapshot.catalog.apps {
+        match selected.iter().position(|chosen| chosen.id == manifest.id) {
+            Some(index) => {
+                if selected[index].channel != channel && manifest.channel == channel {
+                    selected[index] = manifest;
+                }
+            }
+            None => selected.push(manifest),
+        }
+    }
+    let mut apps = Vec::new();
+    for manifest in selected {
         let installed = snapshot
             .installed
             .iter()
@@ -366,4 +395,8 @@ pub fn format_timestamp(ms: u64) -> String {
 
 pub fn format_iso(iso: &str) -> String {
     iso.replace('T', " ").chars().take(16).collect()
+}
+
+fn default_channel() -> String {
+    "stable".to_string()
 }

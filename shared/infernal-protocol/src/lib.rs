@@ -81,6 +81,8 @@ pub enum ProtocolError {
     NoPlatforms(String),
     #[error("app duplicada: {0}")]
     DuplicateApp(String),
+    #[error("canal inválido: {0}")]
+    InvalidChannel(String),
     #[error("JSON inválido: {0}")]
     Json(#[from] serde_json::Error),
 }
@@ -114,6 +116,9 @@ impl AppManifest {
         }
         self.version()?;
         self.min_launcher()?;
+        if !matches!(self.channel.as_str(), "stable" | "nightly") {
+            return Err(ProtocolError::InvalidChannel(self.channel.clone()));
+        }
         if !self.icon.is_empty()
             && (self.icon.len() > 32
                 || !self.icon.chars().all(|character| {
@@ -167,8 +172,12 @@ impl Catalog {
         let mut seen = std::collections::BTreeSet::new();
         for app in &self.apps {
             app.validate()?;
-            if !seen.insert(app.id.as_str()) {
-                return Err(ProtocolError::DuplicateApp(app.id.clone()));
+            // La misma app puede publicarse en stable y nightly a la vez.
+            if !seen.insert((app.id.as_str(), app.channel.as_str())) {
+                return Err(ProtocolError::DuplicateApp(format!(
+                    "{} ({})",
+                    app.id, app.channel
+                )));
             }
         }
         Ok(())

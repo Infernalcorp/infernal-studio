@@ -209,7 +209,7 @@ pub fn FilterBar(
             .unwrap_or(0);
         let total = snapshot
             .as_ref()
-            .map(|snapshot| build_apps(snapshot).len())
+            .map(|snapshot| build_apps(snapshot, &snapshot.settings.channel).len())
             .unwrap_or(0);
         (installed, updates, total)
     };
@@ -336,6 +336,11 @@ pub fn AppCard(app: AppView) -> impl IntoView {
         )
     } else {
         format!("v{}", app.version)
+    };
+    let version_label = if app.channel == "nightly" {
+        format!("NIGHTLY · {version_label}")
+    } else {
+        version_label
     };
     let status_label = if app.running {
         "EN EJECUCIÓN"
@@ -607,7 +612,7 @@ pub fn CatalogView(
         ctx.snapshot
             .get()
             .as_ref()
-            .map(build_apps)
+            .map(|snapshot| build_apps(snapshot, &snapshot.settings.channel))
             .unwrap_or_default()
     });
 
@@ -1384,7 +1389,7 @@ pub fn DetailPanel() -> impl IntoView {
         ctx.snapshot
             .get()
             .as_ref()
-            .and_then(|snapshot| build_apps(snapshot).into_iter().find(|app| app.id == id))
+            .and_then(|snapshot| build_apps(snapshot, &snapshot.settings.channel).into_iter().find(|app| app.id == id))
     });
 
     view! {
@@ -1690,6 +1695,16 @@ pub fn SettingsPanel() -> impl IntoView {
                                 <option value="60">"1 HORA"</option>
                                 <option value="180">"3 HORAS"</option>
                                 <option value="360">"6 HORAS"</option>
+                            </select>
+                        </div>
+                        <div class="setting-row">
+                            <div><b>"Canal de aplicaciones"</b><p>"STABLE recibe solo versiones estables; NIGHTLY, las de prueba."</p></div>
+                            <select class="select" prop:value=move || settings().channel on:change=move |event| {
+                                let value = event_target_value(&event);
+                                update_setting(ctx, |settings| settings.channel = value);
+                            }>
+                                <option value="stable">"STABLE"</option>
+                                <option value="nightly">"NIGHTLY"</option>
                             </select>
                         </div>
                         <div class="setting-row">

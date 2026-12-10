@@ -272,10 +272,16 @@ pub fn build_snapshot(app: &AppHandle) -> Result<Snapshot, String> {
             .as_ref()
             .map(|manifest| manifest.name.clone())
             .unwrap_or_else(|| app.id.clone());
+        let channel = app
+            .manifest
+            .as_ref()
+            .map(|manifest| manifest.channel.as_str())
+            .unwrap_or("stable");
         let latest_version = catalog
             .apps
             .iter()
-            .find(|manifest| manifest.id == app.id)
+            .find(|manifest| manifest.id == app.id && manifest.channel == channel)
+            .or_else(|| catalog.apps.iter().find(|manifest| manifest.id == app.id))
             .map(|manifest| manifest.version.clone());
         let update_available = latest_version
             .as_ref()
@@ -321,6 +327,7 @@ pub fn build_snapshot(app: &AppHandle) -> Result<Snapshot, String> {
             channel: source.channel.clone(),
             enabled: source.enabled,
             priority: source.priority,
+            signed: source.signature_url.is_some(),
             error: errors
                 .iter()
                 .find(|error| error.source_id == source.id)

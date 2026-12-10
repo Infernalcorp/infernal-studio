@@ -13,12 +13,21 @@ use crate::util::now_ms;
 pub const DEFAULT_SOURCE_ID: &str = "infernal-stable";
 pub const DEFAULT_SOURCE_URL: &str =
     "https://raw.githubusercontent.com/Infernalcorp/infernal-studio/main/catalog/catalog.json";
+pub const DEFAULT_SIGNATURE_URL: &str =
+    "https://raw.githubusercontent.com/Infernalcorp/infernal-studio/main/catalog/catalog.json.sig";
+/// Clave pública Ed25519 del catálogo de Infernal Studio (hex).
+pub const CATALOG_PUBLIC_KEY: &str =
+    "8a5d781a0903ba88c9eb674f649c1b7a5bb0cc9c44969dd75c7434f0554ea94e";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CatalogSource {
     pub id: String,
     pub name: String,
     pub url: String,
+    /// URL de la firma Ed25519 del catálogo. Si está vacío, la fuente se
+    /// acepta sin firmar (solo recomendado para catálogos propios de prueba).
+    #[serde(default)]
+    pub signature_url: Option<String>,
     #[serde(default = "default_channel")]
     pub channel: String,
     #[serde(default = "default_true")]
@@ -45,6 +54,7 @@ impl CatalogSource {
             id: DEFAULT_SOURCE_ID.to_string(),
             name: "INFERNAL / STABLE".to_string(),
             url: DEFAULT_SOURCE_URL.to_string(),
+            signature_url: Some(DEFAULT_SIGNATURE_URL.to_string()),
             channel: "stable".to_string(),
             enabled: true,
             priority: 10,
@@ -77,6 +87,9 @@ pub struct Settings {
     pub onboarded: bool,
     pub app_colors: bool,
     pub app_sections: Vec<AppSection>,
+    /// Canal de apps que muestra el catálogo: `stable` o `nightly`.
+    #[serde(default = "default_channel")]
+    pub channel: String,
 }
 
 impl Default for Settings {
@@ -98,6 +111,7 @@ impl Default for Settings {
             onboarded: false,
             app_colors: true,
             app_sections: Vec::new(),
+            channel: "stable".to_string(),
         }
     }
 }
@@ -110,6 +124,8 @@ pub struct SourceInfo {
     pub channel: String,
     pub enabled: bool,
     pub priority: u32,
+    /// La fuente declara firma Ed25519 para su catálogo.
+    pub signed: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }

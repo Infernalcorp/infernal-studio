@@ -10,6 +10,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::{Child, Command};
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use infernal_protocol::{AppManifest, Catalog, PlatformAsset, ProtocolError};
 use semver::Version;
 use serde::{Deserialize, Serialize};
@@ -22,6 +23,9 @@ const MAX_ENTRIES: usize = 10_000;
 const MAX_ENTRY_BYTES: u64 = 1024 * 1024 * 1024;
 const MAX_TOTAL_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 const MAX_CATALOG_BYTES: usize = 4 * 1024 * 1024;
+/// Una firma Ed25519 en hexadecimal ocupa 128 caracteres; el límite deja aire
+/// para un archivo con salto de línea o metadatos.
+const MAX_SIGNATURE_BYTES: usize = 1024;
 
 #[derive(Debug, Error)]
 pub enum HubError {
@@ -57,6 +61,14 @@ pub enum HubError {
     NotInstalled(String),
     #[error("el servidor devolvió 304 sin una petición condicional")]
     NotModified,
+    #[error("clave pública inválida: {0}")]
+    InvalidPublicKey(String),
+    #[error("clave privada inválida: {0}")]
+    InvalidSecretKey(String),
+    #[error("la firma del catálogo no es válida")]
+    InvalidSignature,
+    #[error("el catálogo no tiene firma")]
+    MissingSignature,
 }
 
 #[derive(Debug, Clone)]
@@ -110,6 +122,54 @@ pub fn fetch_catalog_conditional(
     etag: Option<&str>,
     last_modified: Option<&str>,
 ) -> Result<Option<CatalogFetch>, HubError> {
+    let Some(fetch) = fetch_catalog_bytes(url, etag, last_modified)? else {
+        return Ok(None);
+    };
+    let catalog: Catalog = serde_json::from_slice(&fetch.body)?;
+    catalog.validate()?;
+    Ok(Some(CatalogFetch {
+        catalog,
+        etag: fetch.etag,
+        last_modified: fetch.last_modified,
+    }))
+}
+
+/// Descarga el catálogo y verifica su firma Ed25519 **antes** de parsearlo.
+///
+/// La firma se lee de `signature_url` (hexadecimal) y debe corresponder a
+/// `public_key_hex`. Un catálogo sin firma o con firma inválida nunca se usa.
+pub fn fetch_catalog_signed(
+    url: &str,
+    signature_url: &str,
+    public_key_hex: &str,
+    etag: Option<&str>,
+    last_modified: Option<&str>,
+) -> Result<Option<CatalogFetch>, HubError> {
+    let Some(fetch) = fetch_catalog_bytes(url, etag, last_modified)? else {
+        return Ok(None);
+    };
+    let signature = fetch_text(signature_url, MAX_SIGNATURE_BYTES)?;
+    verify_catalog_signature(&fetch.body, &signature, public_key_hex)?;
+    let catalog: Catalog = serde_json::from_slice(&fetch.body)?;
+    catalog.validate()?;
+    Ok(Some(CatalogFetch {
+        catalog,
+        etag: fetch.etag,
+        last_modified: fetch.last_modified,
+    }))
+}
+
+struct CatalogBytes {
+    body: Vec<u8>,
+    etag: Option<String>,
+    last_modified: Option<String>,
+}
+
+fn fetch_catalog_bytes(
+    url: &str,
+    etag: Option<&str>,
+    last_modified: Option<&str>,
+) -> Result<Option<CatalogBytes>, HubError> {
     let client = reqwest::blocking::Client::builder()
         .user_agent(format!(
             "InfernalStudio/{} (+https://infernal.studio)",
@@ -150,17 +210,185 @@ pub fn fetch_catalog_conditional(
     if body.len() > MAX_CATALOG_BYTES {
         return Err(HubError::TooLarge);
     }
-    let catalog: Catalog = serde_json::from_slice(&body)?;
-    catalog.validate()?;
-    Ok(Some(CatalogFetch {
-        catalog,
+    Ok(Some(CatalogBytes {
+        body,
         etag,
         last_modified,
     }))
 }
 
+/// Lee un recurso de texto pequeño (la firma), con límite de tamaño.
+fn fetch_text(url: &str, max_bytes: usize) -> Result<String, HubError> {
+    let client = reqwest::blocking::Client::builder()
+        .user_agent(format!(
+            "InfernalStudio/{} (+https://infernal.studio)",
+            env!("CARGO_PKG_VERSION")
+        ))
+        .timeout(std::time::Duration::from_secs(20))
+        .build()?;
+    let response = client.get(url).send()?.error_for_status()?;
+    let mut body = Vec::new();
+    response.take(max_bytes as u64 + 1).read_to_end(&mut body)?;
+    if body.len() > max_bytes {
+        return Err(HubError::TooLarge);
+    }
+    String::from_utf8(body).map_err(|_| HubError::InvalidSignature)
+}
+
+fn decode_hex_32(value: &str) -> Option<[u8; 32]> {
+    let value = value.trim();
+    if value.len() != 64 {
+        return None;
+    }
+    let bytes = hex::decode(value).ok()?;
+    bytes.try_into().ok()
+}
+
+/// Firma `catalog` con la clave privada Ed25519 en hexadecimal y devuelve la
+/// firma también en hexadecimal.
+pub fn sign_catalog(catalog: &[u8], secret_key_hex: &str) -> Result<String, HubError> {
+    let bytes = decode_hex_32(secret_key_hex)
+        .ok_or_else(|| HubError::InvalidSecretKey("se esperaban 32 bytes en hex".into()))?;
+    let signing = SigningKey::from_bytes(&bytes);
+    let signature = signing.sign(catalog);
+    Ok(hex::encode(signature.to_bytes()))
+}
+
+/// Verifica la firma Ed25519 del catálogo antes de usarlo.
+pub fn verify_catalog_signature(
+    catalog: &[u8],
+    signature_hex: &str,
+    public_key_hex: &str,
+) -> Result<(), HubError> {
+    if signature_hex.trim().is_empty() {
+        return Err(HubError::MissingSignature);
+    }
+    let key = decode_hex_32(public_key_hex)
+        .ok_or_else(|| HubError::InvalidPublicKey("se esperaban 32 bytes en hex".into()))?;
+    let verifying = VerifyingKey::from_bytes(&key)
+        .map_err(|error| HubError::InvalidPublicKey(error.to_string()))?;
+    let signature_bytes = hex::decode(signature_hex.trim())
+        .map_err(|_| HubError::InvalidSignature)?;
+    let signature =
+        Signature::from_slice(&signature_bytes).map_err(|_| HubError::InvalidSignature)?;
+    verifying
+        .verify(catalog, &signature)
+        .map_err(|_| HubError::InvalidSignature)
+}
+
+/// Clave pública Ed25519 del catálogo en hexadecimal, a partir de una clave
+/// privada. Útil para publicar la clave cuando se genera un par nuevo.
+pub fn public_key_from_secret(secret_key_hex: &str) -> Result<String, HubError> {
+    let bytes = decode_hex_32(secret_key_hex)
+        .ok_or_else(|| HubError::InvalidSecretKey("se esperaban 32 bytes en hex".into()))?;
+    let signing = SigningKey::from_bytes(&bytes);
+    Ok(hex::encode(signing.verifying_key().to_bytes()))
+}
+
+/// Lee una versión de un tag, de un ejecutable o de un instalador.
+///
+/// Acepta `v1.2.3`, `1.2.3-rc.1`, `1.2.3~rc.1-1` (Debian), `1.2`, la versión de
+/// archivo de Windows `1.2.3.4` (el cuarto número pasa a metadatos) y texto que
+/// contenga una versión (`App 1.2.3 (x64)`).
 pub fn parse_version(raw: &str) -> Result<Version, HubError> {
-    Version::parse(raw).map_err(|_| HubError::Version(raw.to_string()))
+    let text = raw.trim();
+    let text = text
+        .strip_prefix("infernal-v")
+        .or_else(|| text.strip_prefix("launcher-v"))
+        .unwrap_or(text);
+    let text = text.strip_prefix(['v', 'V']).unwrap_or(text);
+    if text.is_empty() || text.len() > 64 {
+        return Err(HubError::Version(raw.to_string()));
+    }
+
+    // Debian/RPM: `1.2.3~rc.1-1` → pre-release `rc.1`, sin la revisión `-1`.
+    let debian = text.contains('~');
+    let text = if debian {
+        let without_revision = match text.rsplit_once('-') {
+            Some((left, right)) if right.starts_with(|c: char| c.is_ascii_digit()) => left,
+            _ => text,
+        };
+        without_revision.replace('~', "-")
+    } else {
+        // Una revisión numérica (`2.2.0-1`) no es un pre-release.
+        match text.rsplit_once('-') {
+            Some((left, right))
+                if !left.contains('-')
+                    && !right.is_empty()
+                    && right.chars().all(|c| c.is_ascii_digit()) =>
+            {
+                left.to_string()
+            }
+            _ => text.to_string(),
+        }
+    };
+
+    if let Ok(version) = Version::parse(&text) {
+        return Ok(version);
+    }
+
+    // `1.2` → `1.2.0` y `1.2.3.4` → `1.2.3+4`.
+    let (core, rest) = match text.find(['-', '+']) {
+        Some(index) => text.split_at(index),
+        None => (text.as_str(), ""),
+    };
+    let parts = core.split('.').collect::<Vec<_>>();
+    if (parts.len() == 2 || parts.len() == 4)
+        && parts
+            .iter()
+            .all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
+    {
+        let base = if parts.len() == 2 {
+            format!("{}.{}.0", parts[0], parts[1])
+        } else {
+            format!("{}.{}.{}+{}", parts[0], parts[1], parts[2], parts[3])
+        };
+        if let Ok(version) = Version::parse(&format!("{base}{rest}")) {
+            return Ok(version);
+        }
+    }
+
+    // Texto alrededor de la versión: el primer `X.Y.Z`.
+    first_xyz(&text).ok_or_else(|| HubError::Version(raw.to_string()))
+}
+
+/// El primer `mayor.menor.parche` dentro de un texto.
+fn first_xyz(text: &str) -> Option<Version> {
+    let bytes = text.as_bytes();
+    for start in 0..bytes.len() {
+        if !bytes[start].is_ascii_digit() || (start > 0 && bytes[start - 1].is_ascii_digit()) {
+            continue;
+        }
+        let Some((major, i)) = digits(text, start) else {
+            continue;
+        };
+        if bytes.get(i) != Some(&b'.') {
+            continue;
+        }
+        let Some((minor, j)) = digits(text, i + 1) else {
+            continue;
+        };
+        if bytes.get(j) != Some(&b'.') {
+            continue;
+        }
+        let Some((patch, _)) = digits(text, j + 1) else {
+            continue;
+        };
+        return Some(Version::new(major, minor, patch));
+    }
+    None
+}
+
+fn digits(text: &str, from: usize) -> Option<(u64, usize)> {
+    let bytes = text.as_bytes();
+    let mut end = from;
+    while bytes.get(end).is_some_and(u8::is_ascii_digit) {
+        end += 1;
+    }
+    if end == from {
+        return None;
+    }
+    text.get(from..end)?.parse().ok().map(|value| (value, end))
 }
 
 pub fn update_available(installed: &str, remote: &str) -> Result<bool, HubError> {
@@ -741,5 +969,59 @@ mod tests {
     fn rejects_bad_ids() {
         assert!(validate_id("../evil").is_err());
         assert!(validate_id("demo-app").is_ok());
+    }
+
+    #[test]
+    fn reads_versions_from_tags_executables_and_installers() {
+        let v = |raw: &str| {
+            parse_version(raw)
+                .map(|version| version.to_string())
+                .unwrap_or_default()
+        };
+        assert_eq!(v("v1.2.3"), "1.2.3");
+        assert_eq!(v("launcher-v0.9.1"), "0.9.1");
+        assert_eq!(v("1.2.3-rc.1"), "1.2.3-rc.1");
+        assert_eq!(v("1.2.3~rc.1-1"), "1.2.3-rc.1");
+        assert_eq!(v("2.2.0-1"), "2.2.0");
+        assert_eq!(v("1.2"), "1.2.0");
+        assert_eq!(v("1.2.3.4"), "1.2.3+4");
+        assert_eq!(v("ASCII Studio 4.1.1 (x64)"), "4.1.1");
+        assert!(parse_version("sin-version").is_err());
+        assert!(parse_version("").is_err());
+    }
+
+    #[test]
+    fn catalog_signature_roundtrip() {
+        let secret = "11".repeat(32);
+        let public = public_key_from_secret(&secret).unwrap();
+        let body = br#"{"schema":1,"generated_at":"","apps":[]}"#;
+        let signature = sign_catalog(body, &secret).unwrap();
+        verify_catalog_signature(body, &signature, &public).unwrap();
+    }
+
+    #[test]
+    fn catalog_signature_rejects_tampering_and_wrong_keys() {
+        let secret = "11".repeat(32);
+        let public = public_key_from_secret(&secret).unwrap();
+        let body = b"catalog original";
+        let signature = sign_catalog(body, &secret).unwrap();
+
+        assert!(matches!(
+            verify_catalog_signature(b"catalog alterado", &signature, &public),
+            Err(HubError::InvalidSignature)
+        ));
+        let other = public_key_from_secret(&"22".repeat(32)).unwrap();
+        assert!(matches!(
+            verify_catalog_signature(body, &signature, &other),
+            Err(HubError::InvalidSignature)
+        ));
+        assert!(matches!(
+            verify_catalog_signature(body, "", &public),
+            Err(HubError::MissingSignature)
+        ));
+        assert!(matches!(
+            verify_catalog_signature(body, &signature, "no-es-hex"),
+            Err(HubError::InvalidPublicKey(_))
+        ));
     }
 }
