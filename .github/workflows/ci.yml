@@ -43,6 +43,8 @@ jobs:
         run: cargo check --manifest-path launcher/ui/Cargo.toml --target wasm32-unknown-unknown
       - name: Launcher UI clippy
         run: cargo clippy --manifest-path launcher/ui/Cargo.toml --target wasm32-unknown-unknown -- -D warnings
+      - name: Launcher UI view-model tests
+        run: cargo test --manifest-path launcher/ui/Cargo.toml
       - name: Install Trunk
         run: cargo install trunk --locked
       - name: Build WASM bundle
@@ -60,10 +62,12 @@ jobs:
 
   audit:
     runs-on: ubuntu-latest
-    # Se deja visible pero no bloqueante hasta triar los advisories iniciales.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: rustsec/audit-check@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: rustsec/audit-check@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          working-directory: launcher/ui

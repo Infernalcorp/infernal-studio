@@ -40,6 +40,10 @@ fn default_channel() -> String {
     "stable".to_string()
 }
 
+fn default_language() -> String {
+    "es".to_string()
+}
+
 fn default_true() -> bool {
     true
 }
@@ -90,6 +94,9 @@ pub struct Settings {
     /// Canal de apps que muestra el catálogo: `stable` o `nightly`.
     #[serde(default = "default_channel")]
     pub channel: String,
+    /// Idioma de la interfaz: `es` o `en`.
+    #[serde(default = "default_language")]
+    pub language: String,
 }
 
 impl Default for Settings {
@@ -112,6 +119,7 @@ impl Default for Settings {
             app_colors: true,
             app_sections: Vec::new(),
             channel: "stable".to_string(),
+            language: "es".to_string(),
         }
     }
 }

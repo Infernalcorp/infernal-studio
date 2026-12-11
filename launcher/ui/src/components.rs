@@ -6,6 +6,7 @@ use wasm_bindgen::JsCast;
 
 use crate::api;
 use crate::ctx::{app_ctx, Confirm, ToastKind};
+use crate::i18n::t;
 use crate::icons::{BrandMark, Icon};
 use crate::models::*;
 
@@ -58,6 +59,7 @@ fn update_setting(ctx: crate::ctx::Ctx, update: impl FnOnce(&mut Settings)) {
 #[component]
 pub fn Topbar() -> impl IntoView {
     let ctx = app_ctx();
+    let lang = move || ctx.lang();
     let unread = move || {
         ctx.snapshot
             .get()
@@ -71,15 +73,15 @@ pub fn Topbar() -> impl IntoView {
                 <BrandMark size=42/>
                 <div class="brand-copy" data-tauri-drag-region="true">
                     <div class="wordmark">"INFERNAL STUDIO"</div>
-                    <div class="suite">"APP HUB · MONOCROMO"</div>
+                    <div class="suite">{move || t(&lang(), "topbar.subtitle")}</div>
                 </div>
             </div>
             <div class="topbar-rule"></div>
             <div class="topbar-actions">
                 <button
                     class="icon-button bell"
-                    title="Notificaciones"
-                    aria-label="Notificaciones"
+                    title=move || t(&lang(), "topbar.notifications")
+                    aria-label=move || t(&lang(), "topbar.notifications")
                     on:click=move |_| ctx.set_panel.set("notifications".to_string())
                 >
                     <Icon name="bell"/>
@@ -89,17 +91,17 @@ pub fn Topbar() -> impl IntoView {
                 </button>
                 <button
                     class="icon-button"
-                    title="Ajustes"
-                    aria-label="Ajustes"
+                    title=move || t(&lang(), "topbar.settings")
+                    aria-label=move || t(&lang(), "topbar.settings")
                     on:click=move |_| {
                         ctx.set_settings_section.set("general".to_string());
                         ctx.set_panel.set("settings".to_string());
                     }
                 ><Icon name="settings"/></button>
                 <span class="window-sep"></span>
-                <button class="window-button" title="Minimizar" aria-label="Minimizar" on:click=move |_| ctx.minimize()><Icon name="minimize"/></button>
-                <button class="window-button" title="Maximizar" aria-label="Maximizar" on:click=move |_| ctx.toggle_maximize()><Icon name="maximize"/></button>
-                <button class="window-button close" title="Cerrar" aria-label="Cerrar" on:click=move |_| ctx.close_window()><Icon name="close"/></button>
+                <button class="window-button" title=move || t(&lang(), "topbar.minimize") aria-label=move || t(&lang(), "topbar.minimize") on:click=move |_| ctx.minimize()><Icon name="minimize"/></button>
+                <button class="window-button" title=move || t(&lang(), "topbar.maximize") aria-label=move || t(&lang(), "topbar.maximize") on:click=move |_| ctx.toggle_maximize()><Icon name="maximize"/></button>
+                <button class="window-button close" title=move || t(&lang(), "topbar.close") aria-label=move || t(&lang(), "topbar.close") on:click=move |_| ctx.close_window()><Icon name="close"/></button>
             </div>
         </header>
     }
@@ -152,18 +154,22 @@ pub fn SuiteBar() -> impl IntoView {
                     on:click=move |_| ctx.set_tab.set("apps".to_string())
                 >
                     <span class="suite-glyph"><Icon name="package"/></span>
-                    "MIS APPS"
+                    {move || t(&ctx.lang(), "suite.my_apps")}
                     <span class="suite-count">{move || format!("{:02}", custom_count())}</span>
                 </button>
             </div>
             <div class="suite-actions">
                 <button
                     class="button ghost"
-                    title="Actualizar todas las apps con novedades"
+                    title=move || t(&ctx.lang(), "suite.update_all_hint")
                     disabled=move || updates() == 0
                     on:click=move |_| ctx.update_all()
                 >
-                    {move || if updates() > 0 { format!("ACTUALIZAR TODO · {}", updates()) } else { "TODO AL DÍA".to_string() }}
+                    {move || if updates() > 0 {
+                        format!("{} · {}", t(&ctx.lang(), "suite.update_all"), updates())
+                    } else {
+                        t(&ctx.lang(), "suite.up_to_date").to_string()
+                    }}
                 </button>
                 <button
                     class="button ghost"
@@ -171,7 +177,7 @@ pub fn SuiteBar() -> impl IntoView {
                         ctx.set_settings_section.set("sources".to_string());
                         ctx.set_panel.set("settings".to_string());
                     }
-                >"FUENTES"</button>
+                >{move || t(&ctx.lang(), "suite.sources")}</button>
             </div>
         </section>
     }
@@ -216,9 +222,9 @@ pub fn FilterBar(
 
     let pill = move |key: &'static str| {
         let label = match key {
-            "installed" => "INSTALADAS",
-            "updates" => "ACTUALIZACIONES",
-            _ => "TODAS",
+            "installed" => t(&ctx.lang(), "filter.installed"),
+            "updates" => t(&ctx.lang(), "filter.updates"),
+            _ => t(&ctx.lang(), "filter.all"),
         };
         let class = move || {
             if filter.get() == key {
@@ -246,15 +252,15 @@ pub fn FilterBar(
                 </div>
             }>
                 <div class="filter-left">
-                    <div class="filter-pills" role="tablist" aria-label="Filtros">
+                    <div class="filter-pills" role="tablist" aria-label=move || t(&ctx.lang(), "filter.label")>
                         {pill("all")}
                         {pill("installed")}
                         {pill("updates")}
                     </div>
                     <button
                         class=move || if ctx.refreshing.get() { "icon-button refresh spinning" } else { "icon-button refresh" }
-                        title="Comprobar catálogo"
-                        aria-label="Comprobar catálogo"
+                        title=move || t(&ctx.lang(), "filter.refresh")
+                        aria-label=move || t(&ctx.lang(), "filter.refresh")
                         on:click=move |_| ctx.refresh_catalog(true)
                     ><Icon name="refresh"/></button>
                     <span class="filter-count">{move || {
@@ -263,10 +269,10 @@ pub fn FilterBar(
                     }}</span>
                 </div>
                 <div class="filter-right">
-                    <span class="control-label">"ORDENAR"</span>
+                    <span class="control-label">{move || t(&ctx.lang(), "filter.sort")}</span>
                     <select
                         class="select"
-                        aria-label="Ordenar aplicaciones"
+                        aria-label=move || t(&ctx.lang(), "filter.sort_apps")
                         prop:value=move || sort.get()
                         on:change=move |event| {
                             let value = event_target_value(&event);
@@ -274,24 +280,24 @@ pub fn FilterBar(
                             update_setting(ctx, |settings| settings.sort = value);
                         }
                     >
-                        <option value="name">"NOMBRE (A-Z)"</option>
-                        <option value="version">"VERSIÓN"</option>
-                        <option value="updated">"INSTALACIÓN"</option>
+                        <option value="name">{move || t(&ctx.lang(), "filter.sort_name")}</option>
+                        <option value="version">{move || t(&ctx.lang(), "filter.sort_version")}</option>
+                        <option value="updated">{move || t(&ctx.lang(), "filter.sort_installed")}</option>
                     </select>
                     <input
                         node_ref=search_ref
                         class="search"
                         type="search"
-                        placeholder="Buscar aplicaciones"
-                        aria-label="Buscar aplicaciones"
+                        placeholder=move || t(&ctx.lang(), "filter.search")
+                        aria-label=move || t(&ctx.lang(), "filter.search")
                         prop:value=move || query.get()
                         on:input=move |event| set_query.set(event_target_value(&event))
                     />
-                    <div class="view-toggle" role="group" aria-label="Vista">
+                    <div class="view-toggle" role="group" aria-label=move || t(&ctx.lang(), "filter.view")>
                         <button
                             class=move || if view.get() == "grid" { "view-button active" } else { "view-button" }
-                            title="Cuadrícula"
-                            aria-label="Vista de cuadrícula"
+                            title=move || t(&ctx.lang(), "filter.grid")
+                            aria-label=move || t(&ctx.lang(), "filter.grid_view")
                             on:click=move |_| {
                                 set_view.set("grid".to_string());
                                 update_setting(ctx, |settings| settings.view_mode = "grid".to_string());
@@ -299,8 +305,8 @@ pub fn FilterBar(
                         ><Icon name="grid"/></button>
                         <button
                             class=move || if view.get() == "list" { "view-button active" } else { "view-button" }
-                            title="Lista"
-                            aria-label="Vista de lista"
+                            title=move || t(&ctx.lang(), "filter.list")
+                            aria-label=move || t(&ctx.lang(), "filter.list_view")
                             on:click=move |_| {
                                 set_view.set("list".to_string());
                                 update_setting(ctx, |settings| settings.view_mode = "list".to_string());
@@ -1386,19 +1392,20 @@ pub fn DetailPanel() -> impl IntoView {
     let ctx = app_ctx();
     let app = create_memo(move |_| {
         let id = ctx.detail_id.get();
-        ctx.snapshot
-            .get()
-            .as_ref()
-            .and_then(|snapshot| build_apps(snapshot, &snapshot.settings.channel).into_iter().find(|app| app.id == id))
+        ctx.snapshot.get().as_ref().and_then(|snapshot| {
+            build_apps(snapshot, &snapshot.settings.channel)
+                .into_iter()
+                .find(|app| app.id == id)
+        })
     });
 
     view! {
             <div class="overlay" on:click=move |_| ctx.set_panel.set(String::new())>
-                <div class="panel detail" on:click=|event| event.stop_propagation()>
+                <div class="panel detail" role="dialog" aria-modal="true" aria-label=move || t(&ctx.lang(), "detail.title") on:click=|event| event.stop_propagation()>
     {move || match app.get() {
                         Some(app) => view! { <DetailContent app=app/> }.into_view(),
                         None => view! {
-                            <div class="empty-inline"><span>"APLICACIÓN NO DISPONIBLE."</span></div>
+                            <div class="empty-inline"><span>{move || t(&ctx.lang(), "detail.unavailable")}</span></div>
                         }.into_view(),
                     }}
                 </div>
@@ -1664,28 +1671,28 @@ pub fn SettingsPanel() -> impl IntoView {
 
     view! {
         <div class="overlay" on:click=move |_| ctx.set_panel.set(String::new())>
-            <div class="panel settings" on:click=|event| event.stop_propagation()>
+            <div class="panel settings" role="dialog" aria-modal="true" aria-label=move || t(&ctx.lang(), "settings.title") on:click=|event| event.stop_propagation()>
                 <div class="panel-head">
-                    <span>"AJUSTES"</span>
-                    <button class="icon-button" aria-label="Cerrar" on:click=move |_| ctx.set_panel.set(String::new())><Icon name="close"/></button>
+                    <span>{move || t(&ctx.lang(), "settings.title")}</span>
+                    <button class="icon-button" aria-label=move || t(&ctx.lang(), "settings.close") on:click=move |_| ctx.set_panel.set(String::new())><Icon name="close"/></button>
                 </div>
                 <div class="settings-tabs">
-                    <button class=move || if section.get() == "general" { "settings-tab active" } else { "settings-tab" } on:click=move |_| ctx.set_settings_section.set("general".to_string())>"GENERAL"</button>
-                    <button class=move || if section.get() == "sources" { "settings-tab active" } else { "settings-tab" } on:click=move |_| ctx.set_settings_section.set("sources".to_string())>"FUENTES"</button>
-                    <button class=move || if section.get() == "storage" { "settings-tab active" } else { "settings-tab" } on:click=move |_| ctx.set_settings_section.set("storage".to_string())>"DATOS"</button>
-                    <button class=move || if section.get() == "update" { "settings-tab active" } else { "settings-tab" } on:click=move |_| ctx.set_settings_section.set("update".to_string())>"VERSIÓN"</button>
+                    <button class=move || if section.get() == "general" { "settings-tab active" } else { "settings-tab" } on:click=move |_| ctx.set_settings_section.set("general".to_string())>{move || t(&ctx.lang(), "settings.general")}</button>
+                    <button class=move || if section.get() == "sources" { "settings-tab active" } else { "settings-tab" } on:click=move |_| ctx.set_settings_section.set("sources".to_string())>{move || t(&ctx.lang(), "settings.sources")}</button>
+                    <button class=move || if section.get() == "storage" { "settings-tab active" } else { "settings-tab" } on:click=move |_| ctx.set_settings_section.set("storage".to_string())>{move || t(&ctx.lang(), "settings.data")}</button>
+                    <button class=move || if section.get() == "update" { "settings-tab active" } else { "settings-tab" } on:click=move |_| ctx.set_settings_section.set("update".to_string())>{move || t(&ctx.lang(), "settings.version")}</button>
                 </div>
 
                 <Show when=move || section.get() == "general">
                     <div class="settings-body">
                         <div class="setting-row">
-                            <div><b>"Comprobar el catálogo automáticamente"</b><p>"Al arrancar y cada cierto tiempo."</p></div>
+                            <div><b>{move || t(&ctx.lang(), "settings.auto_check")}</b><p>{move || t(&ctx.lang(), "settings.auto_check_desc")}</p></div>
                             <button class=move || if settings().auto_check { "toggle on" } else { "toggle" } on:click=move |_| update_setting(ctx, |settings| settings.auto_check = !settings.auto_check)>
                                 {move || if settings().auto_check { "ON" } else { "OFF" }}
                             </button>
                         </div>
                         <div class="setting-row">
-                            <div><b>"Intervalo de comprobación"</b><p>"Mínimo cinco minutos."</p></div>
+                            <div><b>{move || t(&ctx.lang(), "settings.interval")}</b><p>{move || t(&ctx.lang(), "settings.interval_desc")}</p></div>
                             <select class="select" prop:value=move || settings().check_interval_minutes.to_string() on:change=move |event| {
                                 let value = event_target_value(&event).parse::<u32>().unwrap_or(60);
                                 update_setting(ctx, |settings| settings.check_interval_minutes = value);
@@ -1698,7 +1705,7 @@ pub fn SettingsPanel() -> impl IntoView {
                             </select>
                         </div>
                         <div class="setting-row">
-                            <div><b>"Canal de aplicaciones"</b><p>"STABLE recibe solo versiones estables; NIGHTLY, las de prueba."</p></div>
+                            <div><b>{move || t(&ctx.lang(), "settings.channel")}</b><p>{move || t(&ctx.lang(), "settings.channel_desc")}</p></div>
                             <select class="select" prop:value=move || settings().channel on:change=move |event| {
                                 let value = event_target_value(&event);
                                 update_setting(ctx, |settings| settings.channel = value);
@@ -1708,37 +1715,47 @@ pub fn SettingsPanel() -> impl IntoView {
                             </select>
                         </div>
                         <div class="setting-row">
-                            <div><b>"Buscar actualizaciones del launcher"</b><p>"Al arrancar y cada seis horas."</p></div>
+                            <div><b>{move || t(&ctx.lang(), "settings.language")}</b><p>{move || t(&ctx.lang(), "settings.language_desc")}</p></div>
+                            <select class="select" prop:value=move || settings().language on:change=move |event| {
+                                let value = event_target_value(&event);
+                                update_setting(ctx, |settings| settings.language = value);
+                            }>
+                                <option value="es">"ESPAÑOL"</option>
+                                <option value="en">"ENGLISH"</option>
+                            </select>
+                        </div>
+                        <div class="setting-row">
+                            <div><b>{move || t(&ctx.lang(), "settings.self_update")}</b><p>{move || t(&ctx.lang(), "settings.self_update_desc")}</p></div>
                             <button class=move || if settings().auto_check_updates { "toggle on" } else { "toggle" } on:click=move |_| update_setting(ctx, |settings| settings.auto_check_updates = !settings.auto_check_updates)>
                                 {move || if settings().auto_check_updates { "ON" } else { "OFF" }}
                             </button>
                         </div>
                         <div class="setting-row">
-                            <div><b>"Crear accesos directos"</b><p>"Escritorio y menú Inicio al instalar; abren la app a través del launcher."</p></div>
+                            <div><b>{move || t(&ctx.lang(), "settings.shortcuts")}</b><p>{move || t(&ctx.lang(), "settings.shortcuts_desc")}</p></div>
                             <button class=move || if settings().create_shortcuts { "toggle on" } else { "toggle" } on:click=move |_| update_setting(ctx, |settings| settings.create_shortcuts = !settings.create_shortcuts)>
                                 {move || if settings().create_shortcuts { "ON" } else { "OFF" }}
                             </button>
                         </div>
                         <div class="setting-row">
-                            <div><b>"Notificaciones internas"</b><p>"Avisos de instalación y actualizaciones."</p></div>
+                            <div><b>{move || t(&ctx.lang(), "settings.notifications")}</b><p>{move || t(&ctx.lang(), "settings.notifications_desc")}</p></div>
                             <button class=move || if settings().notifications { "toggle on" } else { "toggle" } on:click=move |_| update_setting(ctx, |settings| settings.notifications = !settings.notifications)>
                                 {move || if settings().notifications { "ON" } else { "OFF" }}
                             </button>
                         </div>
                         <div class="setting-row">
-                            <div><b>"Colores por app"</b><p>"Tiñe cada tarjeta con el color de su icono; desactivado usa la iluminación blanca."</p></div>
+                            <div><b>{move || t(&ctx.lang(), "settings.app_colors")}</b><p>{move || t(&ctx.lang(), "settings.app_colors_desc")}</p></div>
                             <button class=move || if settings().app_colors { "toggle on" } else { "toggle" } on:click=move |_| update_setting(ctx, |settings| settings.app_colors = !settings.app_colors)>
                                 {move || if settings().app_colors { "ON" } else { "OFF" }}
                             </button>
                         </div>
                         <div class="setting-row">
-                            <div><b>"Reducir movimiento"</b><p>"Desactiva animaciones de entrada y hover."</p></div>
+                            <div><b>{move || t(&ctx.lang(), "settings.reduce_motion")}</b><p>{move || t(&ctx.lang(), "settings.reduce_motion_desc")}</p></div>
                             <button class=move || if settings().reduce_motion { "toggle on" } else { "toggle" } on:click=move |_| update_setting(ctx, |settings| settings.reduce_motion = !settings.reduce_motion)>
                                 {move || if settings().reduce_motion { "ON" } else { "OFF" }}
                             </button>
                         </div>
                         <div class="setting-row">
-                            <div><b>"Cerrar a la bandeja"</b><p>"El botón de cerrar oculta la ventana en lugar de salir."</p></div>
+                            <div><b>{move || t(&ctx.lang(), "settings.close_to_tray")}</b><p>{move || t(&ctx.lang(), "settings.close_to_tray_desc")}</p></div>
                             <button class=move || if settings().close_to_tray { "toggle on" } else { "toggle" } on:click=move |_| update_setting(ctx, |settings| settings.close_to_tray = !settings.close_to_tray)>
                                 {move || if settings().close_to_tray { "ON" } else { "OFF" }}
                             </button>
@@ -1753,7 +1770,7 @@ pub fn SettingsPanel() -> impl IntoView {
                 <Show when=move || section.get() == "storage">
                     <div class="settings-body">
                         <div class="setting-row">
-                            <div><b>"Versiones conservadas"</b><p>"Permite volver atrás sin ocupar espacio indefinido."</p></div>
+                            <div><b>{move || t(&ctx.lang(), "settings.keep_versions")}</b><p>{move || t(&ctx.lang(), "settings.keep_versions_desc")}</p></div>
                             <select class="select" prop:value=move || settings().keep_versions.to_string() on:change=move |event| {
                                 let value = event_target_value(&event).parse::<usize>().unwrap_or(2);
                                 update_setting(ctx, |settings| settings.keep_versions = value);
@@ -1765,19 +1782,19 @@ pub fn SettingsPanel() -> impl IntoView {
                             </select>
                         </div>
                         <div class="setting-row">
-                            <div><b>"Carpeta de datos"</b><p class="mono-dim path-line">{move || ctx.snapshot.get().map(|snapshot| snapshot.data_dir).unwrap_or_default()}</p></div>
-                            <button class="button tiny" on:click=move |_| ctx.open_launcher_folder("data")>"ABRIR"</button>
+                            <div><b>{move || t(&ctx.lang(), "settings.data_dir")}</b><p class="mono-dim path-line">{move || ctx.snapshot.get().map(|snapshot| snapshot.data_dir).unwrap_or_default()}</p></div>
+                            <button class="button tiny" on:click=move |_| ctx.open_launcher_folder("data")>{move || t(&ctx.lang(), "settings.open")}</button>
                         </div>
                         <div class="setting-row">
-                            <div><b>"Registro"</b><p class="mono-dim path-line">{move || ctx.snapshot.get().map(|snapshot| snapshot.logs_dir).unwrap_or_default()}</p></div>
+                            <div><b>{move || t(&ctx.lang(), "settings.logs")}</b><p class="mono-dim path-line">{move || ctx.snapshot.get().map(|snapshot| snapshot.logs_dir).unwrap_or_default()}</p></div>
                             <div class="row-actions">
-                                <button class="button tiny" on:click=move |_| ctx.open_launcher_folder("logs")>"ABRIR"</button>
-                                <button class="button tiny" on:click=move |_| ctx.export_diagnostics()>"DIAGNÓSTICO"</button>
+                                <button class="button tiny" on:click=move |_| ctx.open_launcher_folder("logs")>{move || t(&ctx.lang(), "settings.open")}</button>
+                                <button class="button tiny" on:click=move |_| ctx.export_diagnostics()>{move || t(&ctx.lang(), "settings.diagnostics")}</button>
                             </div>
                         </div>
                         <div class="setting-row">
-                            <div><b>"Aplicaciones instaladas"</b><p>"Cada versión vive en su propia carpeta."</p></div>
-                            <button class="button tiny" on:click=move |_| ctx.open_launcher_folder("apps")>"ABRIR"</button>
+                            <div><b>{move || t(&ctx.lang(), "settings.installed_apps")}</b><p>{move || t(&ctx.lang(), "settings.installed_apps_desc")}</p></div>
+                            <button class="button tiny" on:click=move |_| ctx.open_launcher_folder("apps")>{move || t(&ctx.lang(), "settings.open")}</button>
                         </div>
                     </div>
                 </Show>
@@ -1785,8 +1802,8 @@ pub fn SettingsPanel() -> impl IntoView {
                 <Show when=move || section.get() == "update">
                     <div class="settings-body">
                         <div class="setting-row">
-                            <div><b>"Launcher"</b><p class="mono-dim">{move || ctx.snapshot.get().map(|snapshot| format!("v{} · {}", snapshot.launcher_version, snapshot.platform)).unwrap_or_default()}</p></div>
-                            <button class="button tiny" on:click=move |_| ctx.check_self_update()>"BUSCAR ACTUALIZACIÓN"</button>
+                            <div><b>{move || t(&ctx.lang(), "settings.launcher")}</b><p class="mono-dim">{move || ctx.snapshot.get().map(|snapshot| format!("v{} · {}", snapshot.launcher_version, snapshot.platform)).unwrap_or_default()}</p></div>
+                            <button class="button tiny" on:click=move |_| ctx.check_self_update()>{move || t(&ctx.lang(), "settings.check_update")}</button>
                         </div>
                         {move || ctx.self_update.get().map(|info| {
                             let error_view = info
@@ -1795,9 +1812,9 @@ pub fn SettingsPanel() -> impl IntoView {
                                 .map(|message| view! { <p class="error-text">{message}</p> });
                             let can_install = info.available;
                             let title = if info.available {
-                                "NUEVA VERSIÓN DISPONIBLE"
+                                t(&ctx.lang(), "settings.new_version")
                             } else {
-                                "SIN NOVEDADES"
+                                t(&ctx.lang(), "settings.no_news")
                             };
                             let versions = format!(
                                 "v{} → v{}",
@@ -1815,9 +1832,9 @@ pub fn SettingsPanel() -> impl IntoView {
                                         let url = info.url.clone();
                                         view! {
                                             <div class="update-actions">
-                                                <button class="primary" on:click=move |_| ctx.download_and_install_update()>"ACTUALIZAR AHORA"</button>
+                                                <button class="primary" on:click=move |_| ctx.download_and_install_update()>{move || t(&ctx.lang(), "settings.update_now")}</button>
                                                 {url.map(|url| view! {
-                                                    <button class="button ghost" on:click=move |_| ctx.open_url(url.clone())>"VER RELEASE"</button>
+                                                    <button class="button ghost" on:click=move |_| ctx.open_url(url.clone())>{move || t(&ctx.lang(), "settings.view_release")}</button>
                                                 })}
                                             </div>
                                         }
@@ -1825,7 +1842,7 @@ pub fn SettingsPanel() -> impl IntoView {
                                 </div>
                             }
                         })}
-                        <p class="hint">"La actualización descarga el instalador oficial, verifica su SHA-256 y se instala en silencio. El launcher se reabre al terminar."</p>
+                        <p class="hint">{move || t(&ctx.lang(), "settings.update_hint")}</p>
                     </div>
                 </Show>
             </div>
@@ -1865,13 +1882,13 @@ fn SourcesSection() -> impl IntoView {
                                 </div>
                                 <div class="source-actions">
                                     <span class=if enabled { "source-state on" } else { "source-state" }>
-                                        {if enabled { "ACTIVA" } else { "PAUSADA" }}
+                                        {if enabled { t(&ctx.lang(), "sources.active") } else { t(&ctx.lang(), "sources.paused") }}
                                     </span>
-                                    <button class="button tiny" on:click=move |_| ctx.test_source(id_test.clone())>"PROBAR"</button>
+                                    <button class="button tiny" on:click=move |_| ctx.test_source(id_test.clone())>{t(&ctx.lang(), "sources.test")}</button>
                                     <button class="button tiny" on:click=move |_| ctx.toggle_source(id_toggle.clone(), !enabled)>
-                                        {if enabled { "PAUSAR" } else { "ACTIVAR" }}
+                                        {if enabled { t(&ctx.lang(), "sources.pause") } else { t(&ctx.lang(), "sources.activate") }}
                                     </button>
-                                    <button class="button tiny danger" on:click=move |_| ctx.remove_source(id_remove.clone())>"QUITAR"</button>
+                                    <button class="button tiny danger" on:click=move |_| ctx.remove_source(id_remove.clone())>{t(&ctx.lang(), "sources.remove")}</button>
                                 </div>
                             </div>
                         }
@@ -1882,8 +1899,8 @@ fn SourcesSection() -> impl IntoView {
                 <input
                     class="input"
                     type="text"
-                    placeholder="Nombre de la fuente"
-                    aria-label="Nombre de la fuente"
+                    placeholder=move || t(&ctx.lang(), "sources.name_ph")
+                    aria-label=move || t(&ctx.lang(), "sources.name_ph")
                     prop:value=move || name.0.get()
                     on:input=move |event| set_name.set(event_target_value(&event))
                 />
@@ -1891,7 +1908,7 @@ fn SourcesSection() -> impl IntoView {
                     class="input"
                     type="url"
                     placeholder="https://…/catalog.json"
-                    aria-label="URL de la fuente"
+                    aria-label=move || t(&ctx.lang(), "sources.url_aria")
                     prop:value=move || url.0.get()
                     on:input=move |event| set_url.set(event_target_value(&event))
                 />
@@ -1905,11 +1922,10 @@ fn SourcesSection() -> impl IntoView {
                         set_name.set(String::new());
                         set_url.set(String::new());
                     }
-                >"AÑADIR FUENTE"</button>
+                >{move || t(&ctx.lang(), "sources.add")}</button>
             </div>
             <p class="hint">
-                "La fuente por defecto apunta al catálogo del repositorio. Puedes añadir espejos o canales propios; "
-                "se fusionan por prioridad y se guardan en caché para funcionar sin conexión."
+                {move || t(&ctx.lang(), "sources.hint")}
             </p>
         </div>
     }
@@ -1927,14 +1943,14 @@ pub fn NotificationsPanel() -> impl IntoView {
 
     view! {
         <div class="overlay" on:click=move |_| ctx.set_panel.set(String::new())>
-            <div class="panel notifications" on:click=|event| event.stop_propagation()>
+            <div class="panel notifications" role="dialog" aria-modal="true" aria-label=move || t(&ctx.lang(), "notifications.title") on:click=|event| event.stop_propagation()>
                 <div class="panel-head">
-                    <span>"NOTIFICACIONES"</span>
-                    <button class="icon-button" aria-label="Cerrar" on:click=move |_| ctx.set_panel.set(String::new())><Icon name="close"/></button>
+                    <span>{move || t(&ctx.lang(), "notifications.title")}</span>
+                    <button class="icon-button" aria-label=move || t(&ctx.lang(), "settings.close") on:click=move |_| ctx.set_panel.set(String::new())><Icon name="close"/></button>
                 </div>
                 <div class="panel-tools">
-                    <button class="button tiny" on:click=move |_| ctx.mark_all_read()>"MARCAR TODO"</button>
-                    <button class="button tiny danger" on:click=move |_| ctx.clear_notifications()>"LIMPIAR"</button>
+                    <button class="button tiny" on:click=move |_| ctx.mark_all_read()>{move || t(&ctx.lang(), "notifications.mark_all")}</button>
+                    <button class="button tiny danger" on:click=move |_| ctx.clear_notifications()>{move || t(&ctx.lang(), "notifications.clear")}</button>
                 </div>
                 <Show
                     when=move || !notifications().is_empty()
@@ -1988,40 +2004,41 @@ pub fn Onboarding() -> impl IntoView {
             {move || {
                 let current = step.get();
                 let last = current >= 2;
+                let lang = ctx.lang();
                 let (kicker, title, body, next) = match current {
                     0 => (
-                        "01 · BIENVENIDO",
-                        "INFERNAL STUDIO",
-                        "Un solo lugar para tus apps: el catálogo de Infernal Studio y tus ejecutables locales.",
-                        "SIGUIENTE",
+                        "onboarding.kicker1",
+                        "onboarding.title1",
+                        "onboarding.body1",
+                        "onboarding.next",
                     ),
                     1 => (
-                        "02 · CATÁLOGO",
-                        "INSTALA Y ACTUALIZA",
-                        "Las apps de Infernal Studio aparecen aunque no estén instaladas. Se descargan verificadas con SHA-256 y se actualizan solas.",
-                        "SIGUIENTE",
+                        "onboarding.kicker2",
+                        "onboarding.title2",
+                        "onboarding.body2",
+                        "onboarding.next",
                     ),
                     _ => (
-                        "03 · TU ECOSISTEMA",
-                        "TUS APLICACIONES",
-                        "Añade cualquier .exe en MIS APPS y organízalo en secciones. Si hay una versión nueva, la tarjeta te avisa. Los accesos directos abren todo a través del launcher.",
-                        "EMPEZAR",
+                        "onboarding.kicker3",
+                        "onboarding.title3",
+                        "onboarding.body3",
+                        "onboarding.start",
                     ),
                 };
                 view! {
                     <div class="overlay onboarding-overlay">
-                        <div class="onboarding">
-                            <div class="onboarding-kicker">{kicker}</div>
+                        <div class="onboarding" role="dialog" aria-modal="true" aria-label=t(&lang, title)>
+                            <div class="onboarding-kicker">{t(&lang, kicker)}</div>
                             <div class="onboarding-mark"><BrandMark size=64/></div>
-                            <h2>{title}</h2>
-                            <p>{body}</p>
+                            <h2>{t(&lang, title)}</h2>
+                            <p>{t(&lang, body)}</p>
                             <div class="onboarding-steps" aria-hidden="true">
                                 <span class=if current == 0 { "onboarding-dot active" } else { "onboarding-dot" }></span>
                                 <span class=if current == 1 { "onboarding-dot active" } else { "onboarding-dot" }></span>
                                 <span class=if current == 2 { "onboarding-dot active" } else { "onboarding-dot" }></span>
                             </div>
                             <div class="onboarding-actions">
-                                <button class="button ghost" on:click=finish>"SALTAR"</button>
+                                <button class="button ghost" on:click=finish>{t(&lang, "onboarding.skip")}</button>
                                 <button
                                     class="primary"
                                     on:click=move |_| {
@@ -2031,7 +2048,7 @@ pub fn Onboarding() -> impl IntoView {
                                             set_step.update(|value| *value += 1);
                                         }
                                     }
-                                >{next}</button>
+                                >{t(&lang, next)}</button>
                             </div>
                         </div>
                     </div>
@@ -2047,30 +2064,33 @@ pub fn ConfirmDialog() -> impl IntoView {
     view! {
         <Show when=move || ctx.confirm.get().is_some()>
             {move || ctx.confirm.get().map(|confirm| {
+                let lang = ctx.lang();
                 let (title, body, action) = match confirm.clone() {
                     Confirm::Uninstall { id, name, version } => {
                         (
-                            "DESINSTALAR".to_string(),
-                            format!("Se eliminará {name} y sus archivos instalados. Esta acción no se puede deshacer."),
+                            t(&lang, "confirm.uninstall_title").to_string(),
+                            t(&lang, "confirm.uninstall_body").replace("{name}", &name),
                             Box::new(move || ctx.uninstall(id.clone(), name.clone(), version.clone())) as Box<dyn Fn()>,
                         )
                     }
                     Confirm::Rollback { id, name, version } => {
                         (
-                            "CAMBIAR VERSIÓN".to_string(),
-                            format!("{name} pasará a usar la versión v{version}. La versión actual seguirá instalada."),
+                            t(&lang, "confirm.rollback_title").to_string(),
+                            t(&lang, "confirm.rollback_body")
+                                .replace("{name}", &name)
+                                .replace("{version}", &version),
                             Box::new(move || ctx.rollback(id.clone(), name.clone(), version.clone())) as Box<dyn Fn()>,
                         )
                     }
                 };
                 view! {
                     <div class="overlay confirm-overlay" on:click=move |_| ctx.set_confirm.set(None)>
-                        <div class="confirm" on:click=|event| event.stop_propagation()>
+                        <div class="confirm" role="dialog" aria-modal="true" aria-label=title.clone() on:click=|event| event.stop_propagation()>
                             <div class="confirm-head">{title}</div>
                             <p>{body}</p>
                             <div class="confirm-actions">
-                                <button class="button ghost" on:click=move |_| ctx.set_confirm.set(None)>"CANCELAR"</button>
-                                <button class="primary danger" on:click=move |_| action()>"CONFIRMAR"</button>
+                                <button class="button ghost" on:click=move |_| ctx.set_confirm.set(None)>{t(&lang, "confirm.cancel")}</button>
+                                <button class="primary danger" on:click=move |_| action()>{t(&lang, "confirm.ok")}</button>
                             </div>
                         </div>
                     </div>
@@ -2107,21 +2127,22 @@ pub fn ToastView() -> impl IntoView {
 pub fn Footer() -> impl IntoView {
     let ctx = app_ctx();
     let status = move || {
+        let lang = ctx.lang();
         ctx.snapshot
             .get()
             .map(|snapshot| {
                 if snapshot.offline {
-                    "SIN CONEXIÓN · USANDO CACHÉ LOCAL".to_string()
+                    t(&lang, "footer.offline").to_string()
                 } else {
                     let checked = snapshot
                         .checked_at
                         .as_deref()
                         .map(format_iso)
-                        .unwrap_or_else(|| "NUNCA".to_string());
-                    format!("CATÁLOGO COMPROBADO · {checked}")
+                        .unwrap_or_else(|| t(&lang, "footer.never").to_string());
+                    format!("{} · {checked}", t(&lang, "footer.checked"))
                 }
             })
-            .unwrap_or_else(|| "CONECTANDO…".to_string())
+            .unwrap_or_else(|| t(&lang, "footer.connecting").to_string())
     };
     let version = move || {
         ctx.snapshot
@@ -2141,7 +2162,7 @@ pub fn Footer() -> impl IntoView {
                 <button class="footer-link" on:click=move |_| {
                     ctx.set_settings_section.set("storage".to_string());
                     ctx.set_panel.set("settings".to_string());
-                }>"DATOS"</button>
+                }>{move || t(&ctx.lang(), "settings.data")}</button>
                 <button class="footer-link" on:click=move |_| {
                     ctx.set_settings_section.set("update".to_string());
                     ctx.set_panel.set("settings".to_string());
@@ -2320,9 +2341,9 @@ pub fn SelfUpdateModal() -> impl IntoView {
                 let release_url = info.url.clone();
                 view! {
                     <div class="overlay update-overlay" on:click=move |_| ctx.dismiss_update()>
-                        <div class="update-modal" on:click=|event| event.stop_propagation()>
-                            <div class="update-kicker">"ACTUALIZACIÓN DEL LAUNCHER"</div>
-                            <h2>"NUEVA VERSIÓN DISPONIBLE"</h2>
+                        <div class="update-modal" role="dialog" aria-modal="true" aria-label=move || t(&ctx.lang(), "update.launcher") on:click=|event| event.stop_propagation()>
+                            <div class="update-kicker">{move || t(&ctx.lang(), "update.launcher")}</div>
+                            <h2>{move || t(&ctx.lang(), "settings.new_version")}</h2>
                             <div class="update-versions">
                                 <span class="mono-dim">{format!("v{}", info.current)}</span>
                                 <span class="update-arrow">"→"</span>
@@ -2331,19 +2352,19 @@ pub fn SelfUpdateModal() -> impl IntoView {
                             {notes_view}
                             <div class="update-actions">
                                 <button class="primary" on:click=move |_| ctx.download_and_install_update()>
-                                    <Icon name="download"/>" ACTUALIZAR AHORA"
+                                    <Icon name="download"/>{move || format!(" {}", t(&ctx.lang(), "settings.update_now"))}
                                 </button>
                                 <button class="button ghost" on:click=move |_| ctx.remind_update_later(later_version.clone())>
-                                    <Icon name="clock"/>" RECORDAR MÁS TARDE"
+                                    <Icon name="clock"/>{move || format!(" {}", t(&ctx.lang(), "update.later"))}
                                 </button>
                                 {release_url.map(|url| view! {
                                     <button class="button ghost" on:click=move |_| ctx.open_url(url.clone())>
-                                        <Icon name="external"/>" VER RELEASE"
+                                        <Icon name="external"/>{move || format!(" {}", t(&ctx.lang(), "settings.view_release"))}
                                     </button>
                                 })}
                             </div>
                             <p class="update-hint">
-                                "La actualización descarga el instalador oficial, verifica su SHA-256 y se instala en silencio. El launcher se reabre al terminar."
+                                {move || t(&ctx.lang(), "settings.update_hint")}
                             </p>
                         </div>
                     </div>

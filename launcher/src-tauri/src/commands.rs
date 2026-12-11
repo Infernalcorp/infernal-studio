@@ -271,10 +271,31 @@ pub fn cancel_job(app: AppHandle, job_id: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn rollback_app(app: AppHandle, id: String, version: String) -> Result<Snapshot, String> {
+pub fn rollback_app(
+    app: AppHandle,
+    id: String,
+    version: String,
+    confirmed: Option<bool>,
+) -> Result<Snapshot, String> {
     let state = app.state::<AppState>();
     if state.running.lock().unwrap().contains_key(&id) {
         return Err("Cierra la app antes de cambiar de versión.".to_string());
+    }
+    let target = infernal_hub::parse_version(&version).map_err(|error| error.to_string())?;
+    let current =
+        infernal_hub::active_version(&state.paths.apps, &id).map_err(|error| error.to_string())?;
+    let mut warnings = Vec::new();
+    if !target.pre.is_empty() {
+        warnings.push("es una versión preliminar (prerelease)");
+    }
+    if current.as_ref().is_some_and(|current| &target < current) {
+        warnings.push("es anterior a la versión activa");
+    }
+    if !warnings.is_empty() && confirmed != Some(true) {
+        return Err(format!(
+            "v{version} {}; confirma el cambio para continuar.",
+            warnings.join(" y ")
+        ));
     }
     infernal_hub::set_active_version(&state.paths.apps, &id, &version)
         .map_err(|error| error.to_string())?;

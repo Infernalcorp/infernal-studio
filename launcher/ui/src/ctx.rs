@@ -73,6 +73,14 @@ pub struct Ctx {
 }
 
 impl Ctx {
+    /// Idioma activo (`es` por defecto).
+    pub fn lang(&self) -> String {
+        self.snapshot
+            .get()
+            .map(|snapshot| snapshot.settings.language)
+            .unwrap_or_else(|| "es".to_string())
+    }
+
     pub fn toast(&self, kind: ToastKind, message: impl Into<String>) {
         self.set_toast.set(Some(Toast {
             kind,

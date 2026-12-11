@@ -175,7 +175,9 @@ fn catalog_command(command: CatalogCommand) -> Result<()> {
             Ok(())
         }
         CatalogCommand::Add(args) => add_app(args),
-        CatalogCommand::Sign { catalog, key, out } => sign_catalog_file(&catalog, &key, out.as_deref()),
+        CatalogCommand::Sign { catalog, key, out } => {
+            sign_catalog_file(&catalog, &key, out.as_deref())
+        }
         CatalogCommand::Verify {
             catalog,
             signature,
@@ -197,12 +199,14 @@ fn signature_path(catalog: &Path) -> PathBuf {
 }
 
 fn sign_catalog_file(catalog: &Path, key: &Path, out: Option<&Path>) -> Result<()> {
-    let raw = std::fs::read(catalog)
-        .with_context(|| format!("no se pudo leer {}", catalog.display()))?;
+    let raw =
+        std::fs::read(catalog).with_context(|| format!("no se pudo leer {}", catalog.display()))?;
     let secret = std::fs::read_to_string(key)
         .with_context(|| format!("no se pudo leer {}", key.display()))?;
     let signature = hub::sign_catalog(&raw, secret.trim())?;
-    let out = out.map(Path::to_path_buf).unwrap_or_else(|| signature_path(catalog));
+    let out = out
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| signature_path(catalog));
     if let Some(parent) = out.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -213,8 +217,8 @@ fn sign_catalog_file(catalog: &Path, key: &Path, out: Option<&Path>) -> Result<(
 }
 
 fn verify_catalog_file(catalog: &Path, signature: &Path, public_key: &str) -> Result<()> {
-    let raw = std::fs::read(catalog)
-        .with_context(|| format!("no se pudo leer {}", catalog.display()))?;
+    let raw =
+        std::fs::read(catalog).with_context(|| format!("no se pudo leer {}", catalog.display()))?;
     let signature = std::fs::read_to_string(signature)
         .with_context(|| format!("no se pudo leer {}", signature.display()))?;
     hub::verify_catalog_signature(&raw, signature.trim(), public_key)

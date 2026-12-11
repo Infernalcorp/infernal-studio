@@ -130,6 +130,7 @@ pub async fn rollback_app(id: String, version: String) -> Result<Snapshot, Strin
         object(vec![
             ("id", JsValue::from_str(&id)),
             ("version", JsValue::from_str(&version)),
+            ("confirmed", JsValue::from_bool(true)),
         ]),
     )
     .await

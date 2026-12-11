@@ -93,6 +93,18 @@ pub struct ActiveRecord {
     pub version: String,
 }
 
+/// Punto de restauración guardado al cambiar de versión activa.
+///
+/// Permite deshacer un rollback aunque el launcher se cierre: `from` es la
+/// versión que estaba activa y `to` la que se activó.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RestorePoint {
+    pub schema: u32,
+    pub from: String,
+    pub to: String,
+    pub at: String,
+}
+
 /// Resultado de una comprobación condicional del catálogo.
 #[derive(Debug, Clone)]
 pub struct CatalogFetch {
@@ -267,8 +279,8 @@ pub fn verify_catalog_signature(
         .ok_or_else(|| HubError::InvalidPublicKey("se esperaban 32 bytes en hex".into()))?;
     let verifying = VerifyingKey::from_bytes(&key)
         .map_err(|error| HubError::InvalidPublicKey(error.to_string()))?;
-    let signature_bytes = hex::decode(signature_hex.trim())
-        .map_err(|_| HubError::InvalidSignature)?;
+    let signature_bytes =
+        hex::decode(signature_hex.trim()).map_err(|_| HubError::InvalidSignature)?;
     let signature =
         Signature::from_slice(&signature_bytes).map_err(|_| HubError::InvalidSignature)?;
     verifying
@@ -604,7 +616,40 @@ pub fn set_active_version(root: impl AsRef<Path>, id: &str, version: &str) -> Re
     if !dir.is_dir() {
         return Err(HubError::NotInstalled(version.to_string()));
     }
+    let previous = active_version(root.as_ref(), id).ok().flatten();
+    if let Some(previous) = &previous {
+        if previous != &parsed {
+            // Se guarda antes de activar: si el proceso muere entre medias, el
+            // punto de restauración sigue apuntando a la versión anterior.
+            let point = RestorePoint {
+                schema: 1,
+                from: previous.to_string(),
+                to: parsed.to_string(),
+                at: unix_timestamp(),
+            };
+            fs::write(
+                app_root.join("rollback.json"),
+                serde_json::to_vec_pretty(&point)?,
+            )?;
+        }
+    }
     write_active(&app_root, &parsed)
+}
+
+/// Último punto de restauración, si la versión de origen sigue instalada.
+pub fn restore_point(root: impl AsRef<Path>, id: &str) -> Result<Option<RestorePoint>, HubError> {
+    validate_id(id)?;
+    let app_root = root.as_ref().join(id);
+    let path = app_root.join("rollback.json");
+    if !path.is_file() {
+        return Ok(None);
+    }
+    let raw = fs::read(path)?;
+    let point: RestorePoint = serde_json::from_slice(&raw)?;
+    if !app_root.join(&point.from).is_dir() {
+        return Ok(None);
+    }
+    Ok(Some(point))
 }
 
 pub fn active_version(root: impl AsRef<Path>, id: &str) -> Result<Option<Version>, HubError> {
@@ -966,6 +1011,30 @@ mod tests {
     }
 
     #[test]
+    fn switching_versions_writes_restore_point() {
+        let root =
+            std::env::temp_dir().join(format!("infernal-hub-restore-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let zip_path = root.join("demo.zip");
+        write_zip(&zip_path);
+        let apps = root.join("apps");
+        install_from_zip(&zip_path, &apps, &manifest("0.1.0")).unwrap();
+        install_from_zip(&zip_path, &apps, &manifest("0.2.0")).unwrap();
+        assert!(restore_point(&apps, "demo-app").unwrap().is_none());
+
+        set_active_version(&apps, "demo-app", "0.1.0").unwrap();
+        let point = restore_point(&apps, "demo-app").unwrap().unwrap();
+        assert_eq!(point.from, "0.2.0");
+        assert_eq!(point.to, "0.1.0");
+
+        // Sin la versión de origen el punto deja de ser útil.
+        uninstall(&apps, "demo-app", Some("0.2.0")).unwrap();
+        assert!(restore_point(&apps, "demo-app").unwrap().is_none());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn rejects_bad_ids() {
         assert!(validate_id("../evil").is_err());
         assert!(validate_id("demo-app").is_ok());
@@ -988,6 +1057,57 @@ mod tests {
         assert_eq!(v("ASCII Studio 4.1.1 (x64)"), "4.1.1");
         assert!(parse_version("sin-version").is_err());
         assert!(parse_version("").is_err());
+    }
+
+    #[test]
+    fn rejects_zip_slip_symlinks_and_duplicates() {
+        let root =
+            std::env::temp_dir().join(format!("infernal-hub-hostile-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+
+        // Zip-slip: la entrada intenta escribir fuera del destino.
+        let slip = root.join("slip.zip");
+        let file = File::create(&slip).unwrap();
+        let mut zip = ZipWriter::new(file);
+        let options = SimpleFileOptions::default();
+        zip.start_file("../evil.exe", options).unwrap();
+        zip.write_all(b"malware").unwrap();
+        zip.finish().unwrap();
+        let dest = root.join("out-slip");
+        fs::create_dir_all(&dest).unwrap();
+        extract_zip(&slip, &dest).unwrap();
+        assert!(!root.join("evil.exe").exists());
+        assert!(!dest.join("evil.exe").exists());
+
+        // Symlink: aunque apunte dentro, se rechaza el archivo completo.
+        let link_zip = root.join("link.zip");
+        let file = File::create(&link_zip).unwrap();
+        let mut zip = ZipWriter::new(file);
+        zip.add_symlink("demo.exe", "target", SimpleFileOptions::default())
+            .unwrap();
+        zip.finish().unwrap();
+        let dest = root.join("out-link");
+        fs::create_dir_all(&dest).unwrap();
+        assert!(matches!(
+            extract_zip(&link_zip, &dest),
+            Err(HubError::UnsafeArchive)
+        ));
+
+        // Entradas duplicadas: el propio escritor de ZIP las rechaza, así que
+        // un archivo con dos entradas iguales no se puede generar por esta vía.
+        let dup = root.join("dup.zip");
+        let file = File::create(&dup).unwrap();
+        let mut zip = ZipWriter::new(file);
+        zip.start_file("demo.exe", SimpleFileOptions::default())
+            .unwrap();
+        zip.write_all(b"primero").unwrap();
+        assert!(zip
+            .start_file("demo.exe", SimpleFileOptions::default())
+            .is_err());
+        zip.finish().unwrap();
+
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

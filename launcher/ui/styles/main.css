@@ -170,6 +170,12 @@ a {
   background: var(--panel);
 }
 
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible,
 .icon-button:focus-visible,
 .window-button:focus-visible,
 .tab:focus-visible,

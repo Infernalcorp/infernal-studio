@@ -3,10 +3,12 @@
 mod api;
 mod components;
 mod ctx;
+mod i18n;
 mod icons;
 mod models;
 
 use leptos::*;
+use wasm_bindgen::JsCast;
 
 use components::*;
 use ctx::Ctx;
@@ -135,6 +137,39 @@ fn App() -> impl IntoView {
     // Atajo de búsqueda: Ctrl/Cmd + K.
     let _ = window_event_listener(leptos::ev::keydown, move |event: web_sys::KeyboardEvent| {
         if (event.ctrl_key() || event.meta_key()) && event.key().eq_ignore_ascii_case("k") {
+            event.prevent_default();
+            if let Some(input) = search_ref.get() {
+                let _ = input.focus();
+            }
+        }
+    });
+
+    // Escape cierra el diálogo o panel abierto; "/" enfoca la búsqueda cuando
+    // el foco no está en un campo de texto.
+    let _ = window_event_listener(leptos::ev::keydown, move |event: web_sys::KeyboardEvent| {
+        let key = event.key();
+        if key == "Escape" {
+            if ctx.confirm.get_untracked().is_some() {
+                ctx.set_confirm.set(None);
+            } else if !ctx.panel.get_untracked().is_empty() {
+                ctx.set_panel.set(String::new());
+            } else if !ctx.detail_id.get_untracked().is_empty() {
+                ctx.set_detail_id.set(String::new());
+            }
+            return;
+        }
+        let typing = event
+            .target()
+            .and_then(|target| target.dyn_into::<web_sys::HtmlElement>().ok())
+            .map(|element| {
+                let tag = element.tag_name().to_lowercase();
+                tag == "input"
+                    || tag == "textarea"
+                    || tag == "select"
+                    || element.is_content_editable()
+            })
+            .unwrap_or(false);
+        if key == "/" && !typing {
             event.prevent_default();
             if let Some(input) = search_ref.get() {
                 let _ = input.focus();

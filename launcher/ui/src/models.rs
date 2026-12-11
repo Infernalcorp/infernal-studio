@@ -43,6 +43,8 @@ pub struct Settings {
     pub app_sections: Vec<AppSection>,
     #[serde(default = "default_channel")]
     pub channel: String,
+    #[serde(default = "default_language")]
+    pub language: String,
 }
 
 impl Default for Settings {
@@ -65,6 +67,7 @@ impl Default for Settings {
             app_colors: true,
             app_sections: Vec::new(),
             channel: "stable".to_string(),
+            language: "es".to_string(),
         }
     }
 }
@@ -399,4 +402,105 @@ pub fn format_iso(iso: &str) -> String {
 
 fn default_channel() -> String {
     "stable".to_string()
+}
+
+fn default_language() -> String {
+    "es".to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use infernal_protocol::{AppManifest, Catalog, APP_SCHEMA, CATALOG_SCHEMA};
+    use std::collections::BTreeMap;
+
+    fn manifest(id: &str, channel: &str, version: &str) -> AppManifest {
+        AppManifest {
+            schema: APP_SCHEMA,
+            id: id.to_string(),
+            name: format!("App {id}"),
+            version: version.to_string(),
+            channel: channel.to_string(),
+            min_launcher: "0.1.0".to_string(),
+            description: String::new(),
+            subtitle: String::new(),
+            icon: String::new(),
+            repo: String::new(),
+            logo_ascii: " /\\\n/__\\".to_string(),
+            entrypoint: "app.exe".to_string(),
+            platforms: BTreeMap::new(),
+            published_at: String::new(),
+            changelog: String::new(),
+        }
+    }
+
+    fn snapshot(apps: Vec<AppManifest>) -> Snapshot {
+        Snapshot {
+            launcher_version: "0.9.1".to_string(),
+            platform: "windows-x86_64".to_string(),
+            catalog: Catalog {
+                schema: CATALOG_SCHEMA,
+                generated_at: String::new(),
+                apps,
+            },
+            installed: Vec::new(),
+            settings: Settings::default(),
+            sources: Vec::new(),
+            notifications: Vec::new(),
+            unread: 0,
+            checked_at: None,
+            offline: false,
+            source_errors: Vec::new(),
+            jobs: Vec::new(),
+            running: Vec::new(),
+            custom_apps: Vec::new(),
+            data_dir: String::new(),
+            logs_dir: String::new(),
+        }
+    }
+
+    fn rows(apps: &[AppView]) -> Vec<String> {
+        apps.iter()
+            .map(|app| format!("{}|{}|{}|{}", app.id, app.name, app.version, app.channel))
+            .collect()
+    }
+
+    #[test]
+    fn build_apps_picks_the_selected_channel() {
+        let snap = snapshot(vec![
+            manifest("demo", "stable", "1.0.0"),
+            manifest("demo", "nightly", "1.1.0-nightly.1"),
+        ]);
+        assert_eq!(
+            rows(&build_apps(&snap, "stable")),
+            vec!["demo|App demo|1.0.0|stable"]
+        );
+        assert_eq!(
+            rows(&build_apps(&snap, "nightly")),
+            vec!["demo|App demo|1.1.0-nightly.1|nightly"]
+        );
+    }
+
+    #[test]
+    fn build_apps_falls_back_when_the_channel_is_missing() {
+        let snap = snapshot(vec![manifest("solo", "nightly", "2.0.0-rc.1")]);
+        assert_eq!(
+            rows(&build_apps(&snap, "stable")),
+            vec!["solo|App solo|2.0.0-rc.1|nightly"]
+        );
+    }
+
+    #[test]
+    fn build_apps_golden_order_and_dedup() {
+        let snap = snapshot(vec![
+            manifest("zeta", "nightly", "3.0.0-nightly.2"),
+            manifest("alfa", "stable", "1.2.3"),
+            manifest("zeta", "stable", "2.9.0"),
+        ]);
+        // La primera aparición marca el orden; el canal elegido sustituye los datos.
+        assert_eq!(
+            rows(&build_apps(&snap, "stable")),
+            vec!["zeta|App zeta|2.9.0|stable", "alfa|App alfa|1.2.3|stable"]
+        );
+    }
 }

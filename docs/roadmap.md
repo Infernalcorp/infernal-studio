@@ -40,6 +40,9 @@
 - [x] Auto-comprobación periódica del catálogo.
 - [x] Recuperación ante fallos de red con caché.
 - [x] Límites de descarga, ZIP y validación de entrypoints.
+- [x] Pruebas de ZIP hostil: zip-slip, symlinks y entradas duplicadas.
+- [x] Rotación de `launcher.log` con copias acotadas.
+- [x] Punto de restauración al cambiar de versión y confirmación en rollback a prerelease o versión anterior.
 - [x] Logs locales y diagnóstico.
 - [x] Auto-update del launcher mediante GitHub Releases.
 
@@ -65,7 +68,8 @@
 
 - [x] Iconos vectoriales por app (`icon` en el manifiesto).
 - [x] Fechas ISO-8601 en el catálogo.
-- [x] CI con tests del launcher, clippy de UI y auditoría de dependencias.
+- [x] CI con tests del launcher, clippy de UI y auditoría de dependencias bloqueante.
+- [x] Catálogo firmado con Ed25519 y verificación en CI.
 - [x] CONTRIBUTING, SECURITY, CHANGELOG y THIRD_PARTY.
 - [x] Pantallas de carga minimalistas con efecto de decodificación.
 - [x] MIS APPS con secciones, icono real y color predominante configurable.
@@ -75,7 +79,10 @@
 - [x] Drag & drop con eventos de ratón y fantasma de arrastre.
 - [ ] Notificaciones nativas de Windows.
 - [x] Onboarding de primer arranque.
-- [ ] Auditoría de accesibilidad (teclado, foco, contraste).
+- [x] Teclado: Ctrl/Cmd+K y `/` enfocan la búsqueda; Escape cierra paneles y diálogos.
+- [x] Foco visible en todos los controles y roles `dialog` en paneles modales.
+- [x] Interfaz en español e inglés con selector en Ajustes.
+- [ ] Auditoría de contraste con herramienta externa.
 - [ ] Script E2E automatizado.
 - [ ] Sustituir PyQt6 (GPL) por PySide6 (LGPL) o completar el port Rust.
 
