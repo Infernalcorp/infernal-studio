@@ -64,10 +64,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: rustsec/audit-check@v2
+      - uses: taiki-e/install-action@v2
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-      - uses: rustsec/audit-check@v2
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          working-directory: launcher/ui
+          tool: cargo-audit
+      - name: Audit workspace
+        run: cargo audit
+      - name: Audit launcher UI
+        run: cargo audit --file launcher/ui/Cargo.lock
