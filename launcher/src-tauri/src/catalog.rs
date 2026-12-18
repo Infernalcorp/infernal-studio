@@ -1,12 +1,12 @@
 //! Comprobación del catálogo remoto con caché condicional y fusión por fuente.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::Duration;
 
 use infernal_protocol::{AppManifest, Catalog, CATALOG_SCHEMA};
 use tauri::{AppHandle, Manager};
 
-use crate::model::{Notification, SourceCache, SourceError};
+use crate::model::{CatalogSource, Notification, SourceCache, SourceError};
 use crate::state::{self, AppState};
 use crate::util;
 
@@ -55,56 +55,77 @@ pub fn refresh_with(
 
     for source in &sources {
         let cached = cached_etags.get(&source.id).cloned().unwrap_or_default();
-        let fetch = match source.signature_url.as_deref() {
-            Some(signature_url) => infernal_hub::fetch_catalog_signed(
-                &source.url,
-                signature_url,
-                crate::model::CATALOG_PUBLIC_KEY,
-                cached.etag.as_deref(),
-                cached.last_modified.as_deref(),
-            ),
-            None => infernal_hub::fetch_catalog_conditional(
-                &source.url,
-                cached.etag.as_deref(),
-                cached.last_modified.as_deref(),
-            ),
-        };
-        match fetch {
+        match fetch_source(
+            source,
+            cached.etag.as_deref(),
+            cached.last_modified.as_deref(),
+        ) {
             Ok(Some(fetch)) => {
                 any_ok = true;
-                let ids = fetch
-                    .catalog
-                    .apps
-                    .iter()
-                    .map(|a| catalog_key(&a.id, &a.channel))
-                    .collect();
-                for manifest in fetch.catalog.apps {
-                    if seen.insert(catalog_key(&manifest.id, &manifest.channel)) {
-                        merged.push(manifest);
-                    }
-                }
-                new_etags.insert(
-                    source.id.clone(),
-                    SourceCache {
-                        etag: fetch.etag,
-                        last_modified: fetch.last_modified,
-                        apps: ids,
-                    },
-                );
+                absorb_fetch(source, fetch, &mut seen, &mut merged, &mut new_etags);
                 app.state::<AppState>()
                     .paths
                     .log("INFO", &format!("catálogo: {} sincronizada", source.name));
             }
             Ok(None) => {
                 // 304: la fuente no cambió, reutilizamos sus apps del catálogo anterior.
-                any_ok = true;
-                copy_cached(&previous, &cached.apps, &mut seen, &mut merged);
-                app.state::<AppState>()
-                    .paths
-                    .log("INFO", &format!("catálogo: {} sin cambios", source.name));
+                let used = copy_cached(&previous, &cached.apps, &mut seen, &mut merged);
+                if !used.is_empty() {
+                    any_ok = true;
+                    new_etags.insert(
+                        source.id.clone(),
+                        SourceCache {
+                            etag: cached.etag.clone(),
+                            last_modified: cached.last_modified.clone(),
+                            apps: used,
+                        },
+                    );
+                    app.state::<AppState>()
+                        .paths
+                        .log("INFO", &format!("catálogo: {} sin cambios", source.name));
+                } else {
+                    // Caché antigua o inconsistente (p. ej. sin apps o con ids que
+                    // ya no casan): se pide de nuevo sin condiciones. Si no, un 304
+                    // dejaría el catálogo vacío para siempre.
+                    match fetch_source(source, None, None) {
+                        Ok(Some(fetch)) => {
+                            any_ok = true;
+                            absorb_fetch(source, fetch, &mut seen, &mut merged, &mut new_etags);
+                            app.state::<AppState>().paths.log(
+                                "INFO",
+                                &format!("catálogo: {} sincronizada (caché renovada)", source.name),
+                            );
+                        }
+                        Ok(None) => {
+                            any_ok = true;
+                            app.state::<AppState>()
+                                .paths
+                                .log("INFO", &format!("catálogo: {} sin cambios", source.name));
+                        }
+                        Err(error) => {
+                            errors.push(SourceError {
+                                source_id: source.id.clone(),
+                                message: error.to_string(),
+                            });
+                            app.state::<AppState>()
+                                .paths
+                                .log("WARN", &format!("catálogo: {} falló: {error}", source.name));
+                        }
+                    }
+                }
             }
             Err(error) => {
-                copy_cached(&previous, &cached.apps, &mut seen, &mut merged);
+                let used = copy_cached(&previous, &cached.apps, &mut seen, &mut merged);
+                if !used.is_empty() {
+                    new_etags.insert(
+                        source.id.clone(),
+                        SourceCache {
+                            etag: cached.etag.clone(),
+                            last_modified: cached.last_modified.clone(),
+                            apps: used,
+                        },
+                    );
+                }
                 errors.push(SourceError {
                     source_id: source.id.clone(),
                     message: error.to_string(),
@@ -182,25 +203,84 @@ fn catalog_key(id: &str, channel: &str) -> String {
     format!("{id}@{channel}")
 }
 
+fn fetch_source(
+    source: &CatalogSource,
+    etag: Option<&str>,
+    last_modified: Option<&str>,
+) -> Result<Option<infernal_hub::CatalogFetch>, infernal_hub::HubError> {
+    match source.signature_url.as_deref() {
+        Some(signature_url) => infernal_hub::fetch_catalog_signed(
+            &source.url,
+            signature_url,
+            crate::model::CATALOG_PUBLIC_KEY,
+            etag,
+            last_modified,
+        ),
+        None => infernal_hub::fetch_catalog_conditional(&source.url, etag, last_modified),
+    }
+}
+
+fn absorb_fetch(
+    source: &CatalogSource,
+    fetch: infernal_hub::CatalogFetch,
+    seen: &mut HashSet<String>,
+    merged: &mut Vec<AppManifest>,
+    new_etags: &mut HashMap<String, SourceCache>,
+) {
+    let ids = fetch
+        .catalog
+        .apps
+        .iter()
+        .map(|app| catalog_key(&app.id, &app.channel))
+        .collect();
+    for manifest in fetch.catalog.apps {
+        if seen.insert(catalog_key(&manifest.id, &manifest.channel)) {
+            merged.push(manifest);
+        }
+    }
+    new_etags.insert(
+        source.id.clone(),
+        SourceCache {
+            etag: fetch.etag,
+            last_modified: fetch.last_modified,
+            apps: ids,
+        },
+    );
+}
+
+/// Copia del catálogo anterior las apps que la fuente tenía cacheadas y
+/// devuelve sus claves normalizadas (`id@canal`) para actualizar el ETag.
+/// Acepta también ids planos de cachés antiguas (`ascii-studio`), que se
+/// resuelven contra la primera coincidencia por id.
 fn copy_cached(
     previous: &Catalog,
     ids: &[String],
     seen: &mut HashSet<String>,
     merged: &mut Vec<AppManifest>,
-) {
+) -> Vec<String> {
+    let mut used = Vec::new();
     for id in ids {
-        if seen.contains(id) {
-            continue;
-        }
-        if let Some(manifest) = previous
+        let manifest = previous
             .apps
             .iter()
-            .find(|app| &catalog_key(&app.id, &app.channel) == id)
-        {
-            seen.insert(id.clone());
+            .find(|app| catalog_key(&app.id, &app.channel) == *id)
+            .or_else(|| {
+                if id.contains('@') {
+                    None
+                } else {
+                    previous.apps.iter().find(|app| &app.id == id)
+                }
+            });
+        let Some(manifest) = manifest else {
+            continue;
+        };
+        let key = catalog_key(&manifest.id, &manifest.channel);
+        used.push(key.clone());
+        if seen.insert(key) {
             merged.push(manifest.clone());
         }
     }
+    used
 }
 
 fn notify_updates(app: &AppHandle, previous: &Catalog, current: &Catalog) {
@@ -251,4 +331,74 @@ pub fn spawn_auto_checker(app: AppHandle) {
             std::thread::sleep(Duration::from_secs(60));
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use infernal_protocol::{AppManifest, CATALOG_SCHEMA};
+    use std::collections::BTreeMap;
+
+    fn manifest(id: &str, channel: &str) -> AppManifest {
+        AppManifest {
+            schema: 1,
+            id: id.to_string(),
+            name: id.to_string(),
+            version: "1.0.0".to_string(),
+            channel: channel.to_string(),
+            min_launcher: "0.1.0".to_string(),
+            description: String::new(),
+            subtitle: String::new(),
+            icon: String::new(),
+            repo: String::new(),
+            logo_ascii: String::new(),
+            entrypoint: "app.exe".to_string(),
+            platforms: BTreeMap::new(),
+            published_at: String::new(),
+            changelog: String::new(),
+        }
+    }
+
+    #[test]
+    fn copy_cached_accepts_legacy_plain_ids_and_normalizes_them() {
+        let previous = Catalog {
+            schema: CATALOG_SCHEMA,
+            generated_at: String::new(),
+            apps: vec![
+                manifest("ascii-studio", "stable"),
+                manifest("otra", "stable"),
+            ],
+        };
+        let mut seen = HashSet::new();
+        let mut merged = Vec::new();
+        let used = copy_cached(
+            &previous,
+            &[
+                "ascii-studio".to_string(),
+                "otra@stable".to_string(),
+                "no-existe".to_string(),
+            ],
+            &mut seen,
+            &mut merged,
+        );
+        assert_eq!(
+            used,
+            vec!["ascii-studio@stable".to_string(), "otra@stable".to_string()]
+        );
+        assert_eq!(merged.len(), 2);
+
+        // Una app ya aportada por otra fuente no se duplica, pero la fuente
+        // conserva su propia lista de ids cacheados.
+        let mut seen = HashSet::new();
+        let mut merged = Vec::new();
+        seen.insert("ascii-studio@stable".to_string());
+        let used = copy_cached(
+            &previous,
+            &["ascii-studio@stable".to_string()],
+            &mut seen,
+            &mut merged,
+        );
+        assert_eq!(used, vec!["ascii-studio@stable".to_string()]);
+        assert!(merged.is_empty());
+    }
 }

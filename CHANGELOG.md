@@ -3,6 +3,18 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/);
 el proyecto usa SemVer.
 
+## [1.0.1] — 2026-12-18
+
+### Corregido
+
+- **Catálogo vacío tras actualizar** (respuesta 304 con caché de una versión
+  anterior): si los ids cacheados no se pueden reutilizar, se repite la
+  petición sin condiciones para reconstruir el catálogo. `copy_cached` acepta
+  además los ids planos antiguos (`ascii-studio`) y los normaliza a
+  `id@canal`.
+- Las instalaciones existentes migran su fuente oficial para incluir
+  `signature_url` y verificar la firma Ed25519 del catálogo.
+
 ## [1.0.0] — 2026-12-18
 
 ### Añadido

@@ -161,9 +161,28 @@ fn migrate_sources(settings: &mut Settings) -> bool {
     changed
 }
 
+/// Las instalaciones anteriores a la firma del catálogo no tenían
+/// `signature_url`. Se completa el de la fuente oficial para que el launcher
+/// verifique la firma Ed25519 en lugar de aceptar el JSON sin firmar.
+fn migrate_source_signatures(settings: &mut Settings) -> bool {
+    let mut changed = false;
+    for source in &mut settings.sources {
+        if source.id == crate::model::DEFAULT_SOURCE_ID
+            && source.url == crate::model::DEFAULT_SOURCE_URL
+            && source.signature_url.as_deref().is_none_or(str::is_empty)
+        {
+            source.signature_url = Some(crate::model::DEFAULT_SIGNATURE_URL.to_string());
+            changed = true;
+        }
+    }
+    changed
+}
+
 pub fn load_settings(paths: &AppPaths) -> Settings {
     let mut settings: Settings = read_json(&paths.settings_file()).unwrap_or_default();
-    if migrate_sources(&mut settings) {
+    let migrated_url = migrate_sources(&mut settings);
+    let migrated_signature = migrate_source_signatures(&mut settings);
+    if migrated_url || migrated_signature {
         let _ = save_settings(paths, &settings);
     }
     settings
@@ -440,6 +459,18 @@ mod tests {
         settings.sources[0].url = LEGACY_CATALOG_URL.to_string();
         assert!(migrate_sources(&mut settings));
         assert_eq!(settings.sources[0].url, crate::model::DEFAULT_SOURCE_URL);
+    }
+
+    #[test]
+    fn migrates_missing_signature_url_for_default_source() {
+        let mut settings = Settings::default();
+        settings.sources[0].signature_url = None;
+        assert!(migrate_source_signatures(&mut settings));
+        assert_eq!(
+            settings.sources[0].signature_url.as_deref(),
+            Some(crate::model::DEFAULT_SIGNATURE_URL)
+        );
+        assert!(!migrate_source_signatures(&mut settings));
     }
 
     #[test]
