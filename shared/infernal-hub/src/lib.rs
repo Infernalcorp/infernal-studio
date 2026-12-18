@@ -256,13 +256,32 @@ fn decode_hex_32(value: &str) -> Option<[u8; 32]> {
     bytes.try_into().ok()
 }
 
+/// Bytes canónicos del catálogo para firmar y verificar: sin BOM y con saltos
+/// de línea LF. La misma firma vale en un checkout Windows (CRLF) y en Linux,
+/// y Ed25519 es determinista, así que las firmas ya publicadas siguen siendo
+/// válidas.
+fn canonical_catalog_bytes(raw: &[u8]) -> Vec<u8> {
+    let raw = raw.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(raw);
+    let mut out = Vec::with_capacity(raw.len());
+    let mut index = 0;
+    while index < raw.len() {
+        if raw[index] == b'\r' && raw.get(index + 1) == Some(&b'\n') {
+            index += 1;
+            continue;
+        }
+        out.push(raw[index]);
+        index += 1;
+    }
+    out
+}
+
 /// Firma `catalog` con la clave privada Ed25519 en hexadecimal y devuelve la
 /// firma también en hexadecimal.
 pub fn sign_catalog(catalog: &[u8], secret_key_hex: &str) -> Result<String, HubError> {
     let bytes = decode_hex_32(secret_key_hex)
         .ok_or_else(|| HubError::InvalidSecretKey("se esperaban 32 bytes en hex".into()))?;
     let signing = SigningKey::from_bytes(&bytes);
-    let signature = signing.sign(catalog);
+    let signature = signing.sign(&canonical_catalog_bytes(catalog));
     Ok(hex::encode(signature.to_bytes()))
 }
 
@@ -284,7 +303,7 @@ pub fn verify_catalog_signature(
     let signature =
         Signature::from_slice(&signature_bytes).map_err(|_| HubError::InvalidSignature)?;
     verifying
-        .verify(catalog, &signature)
+        .verify(&canonical_catalog_bytes(catalog), &signature)
         .map_err(|_| HubError::InvalidSignature)
 }
 
@@ -1216,6 +1235,15 @@ mod tests {
         let body = br#"{"schema":1,"generated_at":"","apps":[]}"#;
         let signature = sign_catalog(body, &secret).unwrap();
         verify_catalog_signature(body, &signature, &public).unwrap();
+
+        // La firma es estable entre LF y CRLF (checkout Windows vs Linux).
+        let lf = b"line one\nline two\n";
+        let crlf = b"line one\r\nline two\r\n";
+        let lf_signature = sign_catalog(lf, &secret).unwrap();
+        verify_catalog_signature(crlf, &lf_signature, &public).unwrap();
+        assert_eq!(sign_catalog(crlf, &secret).unwrap(), lf_signature);
+        verify_catalog_signature(b"line one\r\nline two changed\r\n", &lf_signature, &public)
+            .unwrap_err();
     }
 
     #[test]
