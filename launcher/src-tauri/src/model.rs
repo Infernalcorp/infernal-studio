@@ -97,6 +97,11 @@ pub struct Settings {
     /// Idioma de la interfaz: `es` o `en`.
     #[serde(default = "default_language")]
     pub language: String,
+    /// Instalar automáticamente las actualizaciones que aparezcan en el catálogo.
+    pub auto_update: bool,
+    /// Actualizar la app antes de abrirla desde un acceso directo si el catálogo
+    /// ya conoce una versión nueva (sin esperar a la red).
+    pub update_on_launch: bool,
 }
 
 impl Default for Settings {
@@ -120,6 +125,8 @@ impl Default for Settings {
             app_sections: Vec::new(),
             channel: "stable".to_string(),
             language: "es".to_string(),
+            auto_update: false,
+            update_on_launch: true,
         }
     }
 }
@@ -239,6 +246,10 @@ pub struct InstalledInfo {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub latest_version: Option<String>,
     pub update_available: bool,
+    /// La versión activa se eligió manualmente (rollback): las actualizaciones
+    /// automáticas la respetan hasta que el usuario actualice a mano.
+    #[serde(default)]
+    pub pinned: bool,
     pub running: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub manifest: Option<AppManifest>,

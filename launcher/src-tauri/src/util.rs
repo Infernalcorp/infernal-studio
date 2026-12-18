@@ -71,6 +71,53 @@ pub fn is_pid_running(pid: u32) -> bool {
     }
 }
 
+/// Espera como máximo `timeout` a que el proceso `pid` termine. Devuelve `true`
+/// si ya no existe.
+pub fn wait_for_exit(pid: u32, timeout: std::time::Duration) -> bool {
+    let deadline = std::time::Instant::now() + timeout;
+    loop {
+        if !is_pid_running(pid) {
+            return true;
+        }
+        if std::time::Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(60));
+    }
+}
+
+/// Comprueba si hay algún proceso abierto con el mismo nombre de ejecutable que
+/// `path` (aunque se haya lanzado fuera del launcher). En otros sistemas
+/// devuelve `false`.
+pub fn process_image_running(path: &Path) -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+            return false;
+        };
+        let output = Command::new("tasklist")
+            .args(["/FI", &format!("IMAGENAME eq {name}"), "/NH", "/FO", "CSV"])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .creation_flags(CREATE_NO_WINDOW)
+            .output();
+        output
+            .map(|output| {
+                String::from_utf8_lossy(&output.stdout)
+                    .to_ascii_lowercase()
+                    .contains(&name.to_ascii_lowercase())
+            })
+            .unwrap_or(false)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = path;
+        false
+    }
+}
+
 /// Abre un archivo, carpeta o URL con la aplicación predeterminada.
 pub fn open_external(target: &str) -> std::io::Result<()> {
     #[cfg(target_os = "windows")]

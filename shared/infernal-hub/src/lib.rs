@@ -638,18 +638,32 @@ pub fn set_active_version(root: impl AsRef<Path>, id: &str, version: &str) -> Re
 
 /// Último punto de restauración, si la versión de origen sigue instalada.
 pub fn restore_point(root: impl AsRef<Path>, id: &str) -> Result<Option<RestorePoint>, HubError> {
-    validate_id(id)?;
     let app_root = root.as_ref().join(id);
-    let path = app_root.join("rollback.json");
+    Ok(restore_point_record(root, id)?.filter(|point| app_root.join(&point.from).is_dir()))
+}
+
+/// Registro de rollback tal cual, aunque la versión de origen ya se haya limpiado.
+pub fn restore_point_record(
+    root: impl AsRef<Path>,
+    id: &str,
+) -> Result<Option<RestorePoint>, HubError> {
+    validate_id(id)?;
+    let path = root.as_ref().join(id).join("rollback.json");
     if !path.is_file() {
         return Ok(None);
     }
     let raw = fs::read(path)?;
-    let point: RestorePoint = serde_json::from_slice(&raw)?;
-    if !app_root.join(&point.from).is_dir() {
-        return Ok(None);
-    }
-    Ok(Some(point))
+    Ok(Some(serde_json::from_slice(&raw)?))
+}
+
+/// La versión activa se eligió a mano con un rollback: las actualizaciones
+/// automáticas deben respetarla hasta que el usuario decida actualizar.
+pub fn is_pinned(root: impl AsRef<Path>, id: &str) -> Result<bool, HubError> {
+    let Some(point) = restore_point_record(root.as_ref(), id)? else {
+        return Ok(false);
+    };
+    let active = active_version(root.as_ref(), id)?;
+    Ok(active.map(|version| version.to_string()) == Some(point.to))
 }
 
 pub fn active_version(root: impl AsRef<Path>, id: &str) -> Result<Option<Version>, HubError> {
@@ -1027,6 +1041,12 @@ mod tests {
         let point = restore_point(&apps, "demo-app").unwrap().unwrap();
         assert_eq!(point.from, "0.2.0");
         assert_eq!(point.to, "0.1.0");
+        // La versión elegida a mano queda fijada frente a auto-actualizaciones.
+        assert!(is_pinned(&apps, "demo-app").unwrap());
+
+        // Una instalación posterior (actualización manual) quita la fijación.
+        install_from_zip(&zip_path, &apps, &manifest("0.3.0")).unwrap();
+        assert!(!is_pinned(&apps, "demo-app").unwrap());
 
         // Sin la versión de origen el punto deja de ser útil.
         uninstall(&apps, "demo-app", Some("0.2.0")).unwrap();

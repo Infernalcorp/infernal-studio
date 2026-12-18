@@ -45,6 +45,8 @@ pub struct Settings {
     pub channel: String,
     #[serde(default = "default_language")]
     pub language: String,
+    pub auto_update: bool,
+    pub update_on_launch: bool,
 }
 
 impl Default for Settings {
@@ -68,6 +70,8 @@ impl Default for Settings {
             app_sections: Vec::new(),
             channel: "stable".to_string(),
             language: "es".to_string(),
+            auto_update: false,
+            update_on_launch: true,
         }
     }
 }
@@ -143,6 +147,8 @@ pub struct InstalledInfo {
     #[serde(default)]
     pub latest_version: Option<String>,
     pub update_available: bool,
+    #[serde(default)]
+    pub pinned: bool,
     pub running: bool,
     #[serde(default)]
     pub manifest: Option<AppManifest>,
@@ -234,6 +240,7 @@ pub struct AppView {
     pub versions: Vec<String>,
     pub installed: bool,
     pub update_available: bool,
+    pub pinned: bool,
     pub running: bool,
     pub installed_at: Option<String>,
     pub manifest: Option<AppManifest>,
@@ -322,6 +329,10 @@ impl AppView {
                 .unwrap_or_default(),
             installed: installed.is_some(),
             update_available,
+            pinned: installed
+                .as_ref()
+                .map(|installed| installed.pinned)
+                .unwrap_or(false),
             running: installed
                 .as_ref()
                 .map(|installed| installed.running)

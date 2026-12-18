@@ -75,8 +75,28 @@ lock de escritura.
 ## Actualizaciones y rollback
 
 - `update_available` compara SemVer entre catálogo e instalación.
-- Rollback cambia la versión activa sin borrar archivos.
+- La instalación o actualización elige el manifiesto del canal de la app
+  instalada (o el canal de Ajustes en una instalación nueva).
+- Una app en ejecución no se actualiza a escondidas: el backend devuelve un
+  error claro y la interfaz ofrece «Cerrar y actualizar», que la cierra (PID
+  conocido o `tasklist` si se abrió fuera del launcher), espera a que termine,
+  instala y la reabre. Si la instalación falla, se abre la versión anterior.
+- `auto_update` (Ajustes, apagado por defecto) instala las versiones nuevas al
+  comprobar el catálogo. Cada `(app, versión)` se intenta una sola vez por
+  sesión, nunca interrumpe una app abierta y respeta las versiones fijadas.
+- `update_on_launch` (Ajustes, encendido por defecto) hace que el acceso directo
+  actualice antes de abrir si el catálogo en caché ya conoce una versión nueva.
+- «Actualizar todo» omite las apps abiertas y avisa mediante notificación.
+- Un rollback guarda `rollback.json` con la versión elegida; mientras siga
+  activa, la app queda «FIJADA» y las actualizaciones automáticas la respetan.
+  Una actualización manual la desfija.
+- Solo puede haber un trabajo de instalación/actualización por app a la vez.
 - Desinstalar elimina una versión concreta o la app completa.
+
+Ideas adaptadas de craft-launcher (MIT, https://github.com/storytold/craft-launcher):
+comprobación de app en ejecución antes de actualizar, deduplicación de intentos
+de auto-actualización por `(app, versión)` y fijación de la versión elegida por
+el usuario. La implementación es código propio.
 
 ## Apps locales (MIS APPS)
 
@@ -96,7 +116,8 @@ lock de escritura.
 - Al instalar/actualizar se crean `.lnk` en el Escritorio y el Menú Inicio si
   el ajuste `create_shortcuts` está activo.
 - El `.lnk` apunta al launcher con `--launch <id>`: la instancia única reenvía
-  el argumento y el launcher abre la app, ofreciendo actualizaciones.
+  el argumento y el launcher abre la app, actualizándola antes si el catálogo
+  conocido tiene una versión nueva y la app no está fijada.
 - Se eliminan al desinstalar; el icono se refresca al cambiar de versión.
 
 ## Apps con actualización
@@ -114,8 +135,9 @@ lock de escritura.
   compartidos (`infernal-protocol`, `infernal-hub`, `infernal-cli`). Nunca
   compila ni publica apps.
 - Cada app vive en su propio repositorio y se publica con tags `<id>-v*`.
-  El workflow de la app crea la release y actualiza
-  `catalog/catalog.json` mediante `CATALOG_TOKEN`.
+  El workflow de la app crea la release y actualiza `catalog/catalog.json`
+  (y `catalog.json.sig`) mediante los secrets `CATALOG_TOKEN` y
+  `CATALOG_SIGNING_KEY`; sin ellos la release falla antes de publicar.
 - El launcher sigue publicándose desde este repositorio con tags `launcher-v*`.
 - Guía paso a paso y plantilla de workflow: [`nueva-app.md`](nueva-app.md) y
   [`templates/release-app.yml`](templates/release-app.yml).

@@ -15,6 +15,17 @@ use crate::util;
 const MIN_INTERVAL_MS: u64 = 2 * 60 * 1000;
 
 pub fn refresh(app: &AppHandle, force: bool) -> Result<crate::model::Snapshot, String> {
+    refresh_with(app, force, true)
+}
+
+/// `allow_auto_update`: al terminar con éxito, lanza las actualizaciones
+/// automáticas configuradas. Los accesos directos pasan `false` porque ellos
+/// mismos deciden si actualizan y reabren la app.
+pub fn refresh_with(
+    app: &AppHandle,
+    force: bool,
+    allow_auto_update: bool,
+) -> Result<crate::model::Snapshot, String> {
     let state = app.state::<AppState>();
     let settings = state.settings();
 
@@ -156,6 +167,9 @@ pub fn refresh(app: &AppHandle, force: bool) -> Result<crate::model::Snapshot, S
 
     if any_ok {
         notify_updates(app, &previous, &catalog);
+        if allow_auto_update {
+            crate::commands::trigger_auto_updates(app);
+        }
     }
 
     state::emit_snapshot(app);

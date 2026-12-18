@@ -1,6 +1,6 @@
 //! Estado en memoria y persistencia del launcher.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, RwLock};
 
@@ -36,6 +36,9 @@ pub struct AppState {
     pub catalog: RwLock<CatalogState>,
     pub jobs: Mutex<HashMap<String, Job>>,
     pub running: Mutex<HashMap<String, u32>>,
+    /// Pares `(app_id, versión)` que ya se intentaron actualizar automáticamente
+    /// en esta sesión, para no reintentar en bucle en cada comprobación.
+    pub auto_update_attempted: Mutex<HashSet<(String, String)>>,
     pub notifications: Mutex<Vec<Notification>>,
     pub custom_apps: Mutex<Vec<CustomAppRecord>>,
     /// Catálogo oficial de ArtCraft (solo lectura, solo Windows).
@@ -71,6 +74,7 @@ impl AppState {
             }),
             jobs: Mutex::new(HashMap::new()),
             running: Mutex::new(HashMap::new()),
+            auto_update_attempted: Mutex::new(HashSet::new()),
             notifications: Mutex::new(notifications),
             custom_apps: Mutex::new(custom_apps),
             #[cfg(target_os = "windows")]
@@ -289,6 +293,7 @@ pub fn build_snapshot(app: &AppHandle) -> Result<Snapshot, String> {
                 infernal_hub::update_available(&app.version.to_string(), latest).unwrap_or(false)
             })
             .unwrap_or(false);
+        let pinned = infernal_hub::is_pinned(&state.paths.apps, &app.id).unwrap_or(false);
         let folder = app
             .path
             .parent()
@@ -311,6 +316,7 @@ pub fn build_snapshot(app: &AppHandle) -> Result<Snapshot, String> {
             installed_at,
             latest_version,
             update_available,
+            pinned,
             running: running.contains(&app.id),
             manifest,
         });

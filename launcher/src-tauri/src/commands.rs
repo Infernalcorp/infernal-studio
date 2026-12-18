@@ -215,46 +215,61 @@ pub fn install_app(app: AppHandle, id: String) -> Result<JobInfo, String> {
 }
 
 #[tauri::command]
-pub fn update_app(app: AppHandle, id: String) -> Result<JobInfo, String> {
-    begin_install(&app, &id, "update")
+pub fn update_app(
+    app: AppHandle,
+    id: String,
+    close_running: Option<bool>,
+) -> Result<JobInfo, String> {
+    begin_install_with(&app, &id, "update", close_running.unwrap_or(false), false)
 }
 
 #[tauri::command]
 pub fn update_all(app: AppHandle) -> Result<Vec<JobInfo>, String> {
-    let (catalog, installed) = {
+    let (catalog, installed, preferred_channel) = {
         let state = app.state::<AppState>();
         let catalog = state.catalog.read().unwrap().catalog.clone();
         let installed =
             infernal_hub::scan_installed(&state.paths.apps).map_err(|error| error.to_string())?;
-        (catalog, installed)
+        (catalog, installed, state.settings().channel)
     };
     let mut jobs = Vec::new();
+    let mut busy = Vec::new();
     for app_installed in installed {
-        let channel = app_installed
-            .manifest
-            .as_ref()
-            .map(|manifest| manifest.channel.as_str())
-            .unwrap_or("stable");
-        let Some(manifest) = catalog
-            .apps
-            .iter()
-            .find(|manifest| manifest.id == app_installed.id && manifest.channel == channel)
-            .or_else(|| {
-                catalog
-                    .apps
-                    .iter()
-                    .find(|manifest| manifest.id == app_installed.id)
-            })
-        else {
+        let channel = installed_channel(&app_installed);
+        let Some(manifest) = select_manifest(
+            &catalog,
+            &app_installed.id,
+            Some(&channel),
+            &preferred_channel,
+        ) else {
             continue;
         };
-        if infernal_hub::update_available(&app_installed.version.to_string(), &manifest.version)
+        if !infernal_hub::update_available(&app_installed.version.to_string(), &manifest.version)
             .unwrap_or(false)
         {
-            if let Ok(job) = begin_install(&app, &app_installed.id, "update") {
-                jobs.push(job);
+            continue;
+        }
+        match begin_install(&app, &app_installed.id, "update") {
+            Ok(job) => jobs.push(job),
+            Err(error) => {
+                let state = app.state::<AppState>();
+                state.paths.log(
+                    "WARN",
+                    &format!("actualización omitida {}: {error}", app_installed.id),
+                );
+                if error.contains("en ejecución") || error.contains("abierta fuera") {
+                    busy.push(manifest.name.clone());
+                }
             }
         }
+    }
+    if !busy.is_empty() {
+        let state = app.state::<AppState>();
+        state.add_notification(Notification::new(
+            "Actualización pendiente",
+            format!("Cierra {} para actualizarla.", busy.join(", ")),
+            "catalog",
+        ));
     }
     Ok(jobs)
 }
@@ -278,7 +293,10 @@ pub fn rollback_app(
     confirmed: Option<bool>,
 ) -> Result<Snapshot, String> {
     let state = app.state::<AppState>();
-    if state.running.lock().unwrap().contains_key(&id) {
+    let installed = infernal_hub::scan_installed(&state.paths.apps)
+        .ok()
+        .and_then(|apps| apps.into_iter().find(|app| app.id == id));
+    if app_in_use(&state, &id, installed.as_ref()) {
         return Err("Cierra la app antes de cambiar de versión.".to_string());
     }
     let target = infernal_hub::parse_version(&version).map_err(|error| error.to_string())?;
@@ -314,7 +332,10 @@ pub fn uninstall_app(
     version: Option<String>,
 ) -> Result<Snapshot, String> {
     let state = app.state::<AppState>();
-    if state.running.lock().unwrap().contains_key(&id) {
+    let installed = infernal_hub::scan_installed(&state.paths.apps)
+        .ok()
+        .and_then(|apps| apps.into_iter().find(|app| app.id == id));
+    if app_in_use(&state, &id, installed.as_ref()) {
         return Err("Cierra la app antes de desinstalarla.".to_string());
     }
     let app_name = infernal_hub::scan_installed(&state.paths.apps)
@@ -376,7 +397,44 @@ pub fn launch_app(app: AppHandle, id: String) -> Result<Snapshot, String> {
 }
 
 /// Punto de entrada para abrir una app desde un acceso directo.
+///
+/// Si el catálogo ya conocido (caché) tiene una versión más nueva, se instala
+/// primero y la app se abre al terminar. Las versiones fijadas a mano con un
+/// rollback se respetan. Si la actualización falla, se abre la versión actual.
 pub fn launch_by_id(app: &AppHandle, id: &str) -> Result<(), String> {
+    let state = app.state::<AppState>();
+    let installed = infernal_hub::scan_installed(&state.paths.apps)
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .find(|app| app.id == id)
+        .ok_or_else(|| format!("{id} no está instalada."))?;
+    let settings = state.settings();
+    if settings.update_on_launch
+        && !installed_is_pinned(&state.paths, id)
+        && !app_in_use(&state, id, Some(&installed))
+    {
+        let catalog = state.catalog.read().unwrap().catalog.clone();
+        let channel = installed_channel(&installed);
+        if let Some(manifest) = select_manifest(&catalog, id, Some(&channel), &settings.channel) {
+            if infernal_hub::update_available(&installed.version.to_string(), &manifest.version)
+                .unwrap_or(false)
+            {
+                match begin_install_with(app, id, "update", false, true) {
+                    Ok(_) => {
+                        state.paths.log(
+                            "INFO",
+                            &format!("acceso directo: actualizando {id} antes de abrir"),
+                        );
+                        return Ok(());
+                    }
+                    Err(error) => state.paths.log(
+                        "WARN",
+                        &format!("acceso directo: no se pudo actualizar {id}: {error}"),
+                    ),
+                }
+            }
+        }
+    }
     launch_installed(app, id)?;
     state::emit_snapshot(app);
     Ok(())
@@ -1424,17 +1482,166 @@ fn slug(name: &str) -> String {
     format!("{base}-{}", &crate::model::short_hash(name)[..6])
 }
 
-fn begin_install(app: &AppHandle, id: &str, kind: &str) -> Result<JobInfo, String> {
-    let state = app.state::<AppState>();
-    let catalog = state.catalog.read().unwrap().catalog.clone();
-    let channel = state.settings().channel;
-    let manifest = catalog
+fn installed_channel(installed: &infernal_hub::InstalledApp) -> String {
+    installed
+        .manifest
+        .as_ref()
+        .map(|manifest| manifest.channel.clone())
+        .unwrap_or_else(|| "stable".to_string())
+}
+
+/// Elige el manifiesto de la app: primero el del canal ya instalado (o el
+/// preferido si no se indica), después el canal de Ajustes y por último el
+/// primero disponible. La misma app puede coexistir en stable y nightly.
+fn select_manifest<'a>(
+    catalog: &'a infernal_protocol::Catalog,
+    id: &str,
+    installed_channel: Option<&str>,
+    preferred_channel: &str,
+) -> Option<&'a AppManifest> {
+    let candidates: Vec<&AppManifest> = catalog
         .apps
         .iter()
         .filter(|manifest| manifest.id == id)
-        .min_by_key(|manifest| if manifest.channel == channel { 0 } else { 1 })
-        .cloned()
-        .ok_or_else(|| format!("{id} no está en el catálogo."))?;
+        .collect();
+    candidates
+        .iter()
+        .copied()
+        .find(|manifest| Some(manifest.channel.as_str()) == installed_channel)
+        .or_else(|| {
+            candidates
+                .iter()
+                .copied()
+                .find(|manifest| manifest.channel == preferred_channel)
+        })
+        .or_else(|| candidates.first().copied())
+}
+
+fn installed_is_pinned(paths: &crate::paths::AppPaths, id: &str) -> bool {
+    infernal_hub::is_pinned(&paths.apps, id).unwrap_or(false)
+}
+
+/// La app está en ejecución según el launcher o según Windows (por si se abrió
+/// directamente su ejecutable).
+fn app_in_use(state: &AppState, id: &str, installed: Option<&infernal_hub::InstalledApp>) -> bool {
+    if state.running.lock().unwrap().contains_key(id) {
+        return true;
+    }
+    installed.is_some_and(|installed| crate::util::process_image_running(&installed.path))
+}
+
+/// Actualiza automáticamente las apps instaladas con versión nueva en el
+/// catálogo. Respeta el canal, las versiones fijadas con rollback y no
+/// interrumpe apps abiertas. Cada `(app, versión)` se intenta una vez por
+/// sesión. La misma idea que `auto_update_attempted` de craft-launcher.
+pub(crate) fn trigger_auto_updates(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let settings = state.settings();
+    if !settings.auto_update {
+        return;
+    }
+    let catalog = state.catalog.read().unwrap().catalog.clone();
+    let installed = infernal_hub::scan_installed(&state.paths.apps).unwrap_or_default();
+    for current in installed {
+        if installed_is_pinned(&state.paths, &current.id)
+            || app_in_use(&state, &current.id, Some(&current))
+        {
+            continue;
+        }
+        let channel = installed_channel(&current);
+        let Some(manifest) =
+            select_manifest(&catalog, &current.id, Some(&channel), &settings.channel)
+        else {
+            continue;
+        };
+        if !infernal_hub::update_available(&current.version.to_string(), &manifest.version)
+            .unwrap_or(false)
+        {
+            continue;
+        }
+        if state
+            .jobs
+            .lock()
+            .unwrap()
+            .values()
+            .any(|job| job.info.app_id == current.id && !job.info.done)
+        {
+            continue;
+        }
+        if !state
+            .auto_update_attempted
+            .lock()
+            .unwrap()
+            .insert((current.id.clone(), manifest.version.clone()))
+        {
+            continue;
+        }
+        match begin_install_with(app, &current.id, "update", false, false) {
+            Ok(_) => state.paths.log(
+                "INFO",
+                &format!(
+                    "actualización automática: {} → v{}",
+                    current.id, manifest.version
+                ),
+            ),
+            Err(error) => state.paths.log(
+                "ERROR",
+                &format!("actualización automática falló {}: {error}", current.id),
+            ),
+        }
+    }
+}
+
+fn begin_install(app: &AppHandle, id: &str, kind: &str) -> Result<JobInfo, String> {
+    begin_install_with(app, id, kind, false, false)
+}
+
+fn begin_install_with(
+    app: &AppHandle,
+    id: &str,
+    kind: &str,
+    close_running: bool,
+    relaunch: bool,
+) -> Result<JobInfo, String> {
+    let state = app.state::<AppState>();
+    let catalog = state.catalog.read().unwrap().catalog.clone();
+    let settings = state.settings();
+
+    {
+        let jobs = state.jobs.lock().unwrap();
+        if jobs
+            .values()
+            .any(|job| job.info.app_id == id && !job.info.done)
+        {
+            return Err(format!(
+                "{id} ya tiene una instalación o actualización en curso."
+            ));
+        }
+    }
+
+    let installed = infernal_hub::scan_installed(&state.paths.apps)
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .find(|app| app.id == id);
+
+    let installed_channel = installed.as_ref().and_then(|installed| {
+        installed
+            .manifest
+            .as_ref()
+            .map(|manifest| manifest.channel.clone())
+    });
+    let manifest = select_manifest(
+        &catalog,
+        id,
+        if kind == "install" {
+            None
+        } else {
+            installed_channel.as_deref()
+        },
+        &settings.channel,
+    )
+    .cloned()
+    .ok_or_else(|| format!("{id} no está en el catálogo."))?;
     manifest.validate().map_err(|error| error.to_string())?;
 
     let launcher_version = app.package_info().version.clone();
@@ -1453,11 +1660,6 @@ fn begin_install(app: &AppHandle, id: &str, kind: &str) -> Result<JobInfo, Strin
             manifest.name
         ));
     }
-
-    let installed = infernal_hub::scan_installed(&state.paths.apps)
-        .map_err(|error| error.to_string())?
-        .into_iter()
-        .find(|app| app.id == id);
 
     match kind {
         "install" => {
@@ -1480,7 +1682,45 @@ fn begin_install(app: &AppHandle, id: &str, kind: &str) -> Result<JobInfo, Strin
         }
     }
 
-    let keep_versions = state.settings().keep_versions;
+    // Una app abierta no se actualiza a escondidas: o se pide cerrarla
+    // (`close_running`) o se devuelve un error claro para que la UI lo ofrezca.
+    let mut relaunch = relaunch;
+    if let Some(current) = &installed {
+        if kind != "install" {
+            let tracked_pid = state.running.lock().unwrap().get(id).copied();
+            let running =
+                tracked_pid.is_some() || crate::util::process_image_running(&current.path);
+            if running {
+                if !close_running {
+                    return Err(format!(
+                        "{} está en ejecución. Ciérrala antes de actualizarla.",
+                        manifest.name
+                    ));
+                }
+                let Some(pid) = tracked_pid else {
+                    return Err(format!(
+                        "{} está abierta fuera del launcher. Ciérrala y vuelve a intentarlo.",
+                        manifest.name
+                    ));
+                };
+                crate::util::kill_pid(pid)
+                    .map_err(|error| format!("No se pudo cerrar {}: {error}", manifest.name))?;
+                if !crate::util::wait_for_exit(pid, Duration::from_secs(8)) {
+                    return Err(format!(
+                        "{} no respondió al cierre. Ciérrala manualmente.",
+                        manifest.name
+                    ));
+                }
+                state.running.lock().unwrap().remove(id);
+                state
+                    .paths
+                    .log("INFO", &format!("{id} cerrada para actualizar"));
+                relaunch = true;
+            }
+        }
+    }
+
+    let keep_versions = settings.keep_versions;
     let job_id = format!("{kind}-{id}-{}", util::now_ms());
     let info = JobInfo::new(job_id.clone(), id.to_string(), manifest.name.clone(), kind);
     let cancel = Arc::new(AtomicBool::new(false));
@@ -1494,7 +1734,7 @@ fn begin_install(app: &AppHandle, id: &str, kind: &str) -> Result<JobInfo, Strin
 
     let task_app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        run_install(task_app, job_id, manifest, cancel, keep_versions)
+        run_install(task_app, job_id, manifest, cancel, keep_versions, relaunch)
     });
     Ok(info)
 }
@@ -1505,6 +1745,7 @@ fn run_install(
     manifest: AppManifest,
     cancel: Arc<AtomicBool>,
     keep_versions: usize,
+    relaunch: bool,
 ) {
     let state = app.state::<AppState>();
     let _guard = state.write_lock.lock().unwrap();
@@ -1526,6 +1767,7 @@ fn run_install(
             "error",
             Some("Esta plataforma no está publicada.".to_string()),
         );
+        relaunch_after_install(&app, &manifest.id, relaunch);
         return;
     };
 
@@ -1579,6 +1821,7 @@ fn run_install(
                 Some(format!("La descarga falló: {error}")),
             );
         }
+        relaunch_after_install(&app, &manifest.id, relaunch);
         state::emit_snapshot(&app);
         return;
     }
@@ -1586,6 +1829,7 @@ fn run_install(
     if cancel.load(Ordering::Relaxed) {
         let _ = std::fs::remove_file(&tmp);
         finish_job(&app, &job_id, false, "cancelled", None);
+        relaunch_after_install(&app, &manifest.id, relaunch);
         state::emit_snapshot(&app);
         return;
     }
@@ -1638,7 +1882,22 @@ fn run_install(
             );
         }
     }
+    relaunch_after_install(&app, &manifest.id, relaunch);
     state::emit_snapshot(&app);
+}
+
+/// Vuelve a abrir la app tras una actualización (o al abrir desde un acceso
+/// directo). Si la instalación falló, abre la versión que ya estaba instalada.
+fn relaunch_after_install(app: &AppHandle, id: &str, relaunch: bool) {
+    if !relaunch {
+        return;
+    }
+    if let Err(error) = launch_installed(app, id) {
+        app.state::<AppState>().paths.log(
+            "ERROR",
+            &format!("no se pudo reabrir {id} tras la actualización: {error}"),
+        );
+    }
 }
 
 fn finish_job(app: &AppHandle, job_id: &str, success: bool, phase: &str, error: Option<String>) {
@@ -1754,5 +2013,56 @@ mod tests {
         let settings: Settings = serde_json::from_str(r#"{"auto_check": true}"#).unwrap();
         assert!(settings.app_colors);
         assert!(settings.app_sections.is_empty());
+        assert_eq!(settings.language, "es");
+        assert!(settings.update_on_launch);
+        assert!(!settings.auto_update);
+    }
+
+    #[test]
+    fn select_manifest_prefers_the_installed_channel() {
+        use std::collections::BTreeMap;
+        let manifest = |id: &str, channel: &str, version: &str| AppManifest {
+            schema: 1,
+            id: id.to_string(),
+            name: "Demo".to_string(),
+            version: version.to_string(),
+            channel: channel.to_string(),
+            min_launcher: "0.1.0".to_string(),
+            description: String::new(),
+            subtitle: String::new(),
+            icon: String::new(),
+            repo: String::new(),
+            logo_ascii: String::new(),
+            entrypoint: "demo.exe".to_string(),
+            platforms: BTreeMap::new(),
+            published_at: String::new(),
+            changelog: String::new(),
+        };
+        let catalog = infernal_protocol::Catalog {
+            schema: 1,
+            generated_at: String::new(),
+            apps: vec![
+                manifest("demo", "stable", "1.0.0"),
+                manifest("demo", "nightly", "1.1.0-nightly.1"),
+            ],
+        };
+        // Una app instalada en nightly sigue en nightly aunque Ajustes muestre stable.
+        let selected = select_manifest(&catalog, "demo", Some("nightly"), "stable").unwrap();
+        assert_eq!(selected.version, "1.1.0-nightly.1");
+        // Una instalación nueva usa el canal preferido de Ajustes.
+        let selected = select_manifest(&catalog, "demo", None, "nightly").unwrap();
+        assert_eq!(selected.channel, "nightly");
+        // Si el canal pedido no existe, se usa el primero disponible.
+        let only_stable = infernal_protocol::Catalog {
+            schema: 1,
+            generated_at: String::new(),
+            apps: vec![manifest("demo", "stable", "1.0.0")],
+        };
+        assert_eq!(
+            select_manifest(&only_stable, "demo", Some("nightly"), "nightly")
+                .unwrap()
+                .channel,
+            "stable"
+        );
     }
 }

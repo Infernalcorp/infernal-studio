@@ -334,7 +334,7 @@ pub fn AppCard(app: AppView) -> impl IntoView {
         })
     });
 
-    let version_label = if app.update_available && app.installed_version.is_some() {
+    let mut version_label = if app.update_available && app.installed_version.is_some() {
         format!(
             "v{} → v{}",
             app.installed_version.clone().unwrap_or_default(),
@@ -343,11 +343,13 @@ pub fn AppCard(app: AppView) -> impl IntoView {
     } else {
         format!("v{}", app.version)
     };
-    let version_label = if app.channel == "nightly" {
-        format!("NIGHTLY · {version_label}")
-    } else {
-        version_label
-    };
+    if app.channel == "nightly" {
+        version_label = format!("NIGHTLY · {version_label}");
+    }
+    if app.pinned {
+        version_label = format!("{version_label} · {}", t(&ctx.lang(), "card.pinned"));
+    }
+    let version_label = version_label;
     let status_label = if app.running {
         "EN EJECUCIÓN"
     } else if app.update_available {
@@ -473,12 +475,20 @@ fn CardActions(app: AppView) -> impl IntoView {
     let repo = app.repo.clone();
     let has_repo = !repo.is_empty();
 
-    let primary = if running {
+    let primary = if running && installed && update {
+        let update_id = id.clone();
+        view! {
+            <button class="primary" on:click=move |_| ctx.close_and_update(update_id.clone())>
+                {move || t(&ctx.lang(), "actions.close_and_update")}
+            </button>
+        }
+        .into_view()
+    } else if running {
         let action_id = id.clone();
         let action_name = name.clone();
         view! {
             <button class="primary danger" on:click=move |_| ctx.close(action_id.clone(), action_name.clone())>
-                "CERRAR"
+                {move || t(&ctx.lang(), "actions.close")}
             </button>
         }
         .into_view()
@@ -1527,14 +1537,23 @@ fn DetailContent(app: AppView) -> impl IntoView {
         }
     });
 
-    let primary_action = if running {
+    let primary_action = if running && installed && update {
+        let update_id = id.clone();
+        view! {
+            <button
+                class="primary"
+                on:click=move |_| ctx.close_and_update(update_id.clone())
+            >{move || t(&ctx.lang(), "actions.close_and_update")}</button>
+        }
+        .into_view()
+    } else if running {
         let action_id = id.clone();
         let action_name = name.clone();
         view! {
             <button
                 class="primary danger"
                 on:click=move |_| ctx.close(action_id.clone(), action_name.clone())
-            >"CERRAR"</button>
+            >{move || t(&ctx.lang(), "actions.close")}</button>
         }
         .into_view()
     } else if installed && update {
@@ -1689,6 +1708,18 @@ pub fn SettingsPanel() -> impl IntoView {
                             <div><b>{move || t(&ctx.lang(), "settings.auto_check")}</b><p>{move || t(&ctx.lang(), "settings.auto_check_desc")}</p></div>
                             <button class=move || if settings().auto_check { "toggle on" } else { "toggle" } on:click=move |_| update_setting(ctx, |settings| settings.auto_check = !settings.auto_check)>
                                 {move || if settings().auto_check { "ON" } else { "OFF" }}
+                            </button>
+                        </div>
+                        <div class="setting-row">
+                            <div><b>{move || t(&ctx.lang(), "settings.auto_update")}</b><p>{move || t(&ctx.lang(), "settings.auto_update_desc")}</p></div>
+                            <button class=move || if settings().auto_update { "toggle on" } else { "toggle" } on:click=move |_| update_setting(ctx, |settings| settings.auto_update = !settings.auto_update)>
+                                {move || if settings().auto_update { "ON" } else { "OFF" }}
+                            </button>
+                        </div>
+                        <div class="setting-row">
+                            <div><b>{move || t(&ctx.lang(), "settings.update_on_launch")}</b><p>{move || t(&ctx.lang(), "settings.update_on_launch_desc")}</p></div>
+                            <button class=move || if settings().update_on_launch { "toggle on" } else { "toggle" } on:click=move |_| update_setting(ctx, |settings| settings.update_on_launch = !settings.update_on_launch)>
+                                {move || if settings().update_on_launch { "ON" } else { "OFF" }}
                             </button>
                         </div>
                         <div class="setting-row">

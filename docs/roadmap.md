@@ -43,6 +43,10 @@
 - [x] Pruebas de ZIP hostil: zip-slip, symlinks y entradas duplicadas.
 - [x] Rotación de `launcher.log` con copias acotadas.
 - [x] Punto de restauración al cambiar de versión y confirmación en rollback a prerelease o versión anterior.
+- [x] Actualización con la app abierta: «Cerrar y actualizar» la cierra, instala y la reabre.
+- [x] Detección de app en ejecución aunque se haya abierto fuera del launcher.
+- [x] Auto-actualización y actualización al abrir desde accesos directos; respetan versiones fijadas con rollback y canales.
+- [x] Candado contra instalaciones/actualizaciones duplicadas de la misma app.
 - [x] Logs locales y diagnóstico.
 - [x] Auto-update del launcher mediante GitHub Releases.
 
@@ -70,6 +74,7 @@
 - [x] Fechas ISO-8601 en el catálogo.
 - [x] CI con tests del launcher, clippy de UI y auditoría de dependencias bloqueante.
 - [x] Catálogo firmado con Ed25519 y verificación en CI.
+- [x] Release de ASCII Studio con secrets obligatorios (`CATALOG_TOKEN` y `CATALOG_SIGNING_KEY`) y re-firma del catálogo.
 - [x] CONTRIBUTING, SECURITY, CHANGELOG y THIRD_PARTY.
 - [x] Pantallas de carga minimalistas con efecto de decodificación.
 - [x] MIS APPS con secciones, icono real y color predominante configurable.

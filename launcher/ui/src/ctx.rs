@@ -190,10 +190,24 @@ impl Ctx {
     }
 
     pub fn update(&self, id: String) {
+        self.update_with(id, false);
+    }
+
+    /// Cierra la app si está abierta, instala la versión nueva y la reabre.
+    pub fn close_and_update(&self, id: String) {
+        self.update_with(id, true);
+    }
+
+    fn update_with(&self, id: String, close_running: bool) {
         let ctx = *self;
+        let pending = if close_running {
+            "Cerrando y actualizando…"
+        } else {
+            "Preparando actualización…"
+        };
         self.run(
-            Some("Preparando actualización…".to_string()),
-            api::update_app(id),
+            Some(pending.to_string()),
+            api::update_app(id, close_running),
             move |job| {
                 ctx.info(format!("Actualizando {}…", job.app_name));
             },
