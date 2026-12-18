@@ -3,6 +3,33 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/);
 el proyecto usa SemVer.
 
+## [1.0.0] — 2026-12-18
+
+### Añadido
+
+- **Catálogo firmado con Ed25519**: el launcher verifica la firma antes de
+  parsear el JSON; la firma es estable entre LF y CRLF. Canal `nightly`
+  convive con `stable` sin duplicar tarjetas.
+- **Actualizaciones robustas**: auto-actualización opcional, «actualizar al
+  abrir» desde accesos directos, «Cerrar y actualizar» con reapertura, candado
+  de un trabajo por app y reintento único por `(app, versión)`.
+- **Rollback seguro**: confirmación para prerelease o versiones anteriores,
+  punto de restauración y versión «FIJADA» que las auto-actualizaciones
+  respetan; una actualización manual la desfija.
+- **Reparación** cuando el catálogo republica otro build con el mismo número.
+- **Copias externas**: detecta apps instaladas fuera del launcher (registro
+  HKCU) y permite adoptarlas o quitar solo la copia externa.
+- **Apps retiradas**: las instaladas que ya no están en el catálogo dejan de
+  aparecer como tarjetas duplicadas; un aviso permite desinstalarlas.
+- Rotación de `launcher.log`, test de ZIP hostil (zip-slip, symlinks,
+  duplicados), i18n español/inglés, accesibilidad de teclado y foco, auditoría
+  de dependencias bloqueante y tests del modelo de vista de la UI.
+
+### Corregido
+
+- Las tarjetas del catálogo se actualizan solas al llegar un snapshot nuevo
+  (antes quedaban congeladas hasta cambiar de pestaña o filtro).
+
 ## [0.9.1] — 2026-12-05
 
 ### Cambiado

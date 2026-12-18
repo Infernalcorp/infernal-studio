@@ -319,8 +319,28 @@ pub fn FilterBar(
     }
 }
 
+/// Tarjeta reactiva del catálogo: se suscribe al snapshot y solo vuelve a
+/// montar su contenido cuando los datos de esa app cambian de verdad. El
+/// `For` de la sección usa el id como clave, así que no basta con recibir un
+/// `AppView` por props: quedaría congelado hasta cambiar de pestaña.
 #[component]
-pub fn AppCard(app: AppView) -> impl IntoView {
+pub fn AppCard(id: String) -> impl IntoView {
+    let ctx = app_ctx();
+    let app = create_memo(move |_| {
+        ctx.snapshot.get().as_ref().and_then(|snapshot| {
+            build_apps(snapshot, &snapshot.settings.channel)
+                .into_iter()
+                .find(|app| app.id == id)
+        })
+    });
+    move || match app.get() {
+        Some(app) => view! { <AppCardBody app=app/> }.into_view(),
+        None => ().into_view(),
+    }
+}
+
+#[component]
+fn AppCardBody(app: AppView) -> impl IntoView {
     let ctx = app_ctx();
     let app_for_job = app.clone();
     let job = create_memo(move |_| {
@@ -625,11 +645,74 @@ fn app_section(
                     <For
                         each=move || apps.get()
                         key=|app| app.id.clone()
-                        children=move |app| view! { <AppCard app=app/> }
+                        children=move |app| view! { <AppCard id=app.id/> }
                     />
                 </div>
             </Show>
         </section>
+    }
+}
+
+/// App que sigue instalada por el launcher pero ya no se publica en el
+/// catálogo (por ejemplo la antigua app Python). No se muestra como tarjeta:
+/// solo un aviso con la opción de desinstalarla.
+#[component]
+fn RetiredAppsBanner() -> impl IntoView {
+    let ctx = app_ctx();
+    let retired = move || {
+        ctx.snapshot
+            .get()
+            .map(|snapshot| {
+                snapshot
+                    .installed
+                    .into_iter()
+                    .filter(|installed| {
+                        !snapshot
+                            .catalog
+                            .apps
+                            .iter()
+                            .any(|manifest| manifest.id == installed.id)
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default()
+    };
+    view! {
+        <For
+            each=retired
+            key=|item| item.id.clone()
+            children=move |item| {
+                let name = item.name.clone();
+                let uninstall_id = item.id.clone();
+                let uninstall_name = item.name.clone();
+                let version = format!(" v{}", item.version);
+                view! {
+                    <div class="external-banner retired-banner" role="status">
+                        <div class="external-copy">
+                            <b>{move || t(&ctx.lang(), "retired.title")}</b>
+                            <p>
+                                {format!(
+                                    "{}{} — {}",
+                                    name,
+                                    version,
+                                    t(&ctx.lang(), "retired.desc")
+                                )}
+                            </p>
+                        </div>
+                        <div class="row-actions">
+                            <button
+                                class="button tiny danger"
+                                on:click=move |_| ctx.uninstall(
+                                    uninstall_id.clone(),
+                                    uninstall_name.clone(),
+                                    None,
+                                )
+                            >{move || t(&ctx.lang(), "retired.remove")}</button>
+                        </div>
+                    </div>
+                }
+            }
+        />
     }
 }
 
@@ -747,6 +830,7 @@ pub fn CatalogView(
 
     view! {
         <main class="content">
+            <RetiredAppsBanner/>
             <ExternalAppsBanner/>
             <Show when=move || !empty_catalog() fallback=move || view! {
                 <section class="empty-state">

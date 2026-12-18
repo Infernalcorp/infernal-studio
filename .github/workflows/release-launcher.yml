@@ -32,7 +32,13 @@ jobs:
       - name: Contract and tests
         run: |
           cargo test -p infernal-launcher -p infernal-protocol -p infernal-hub
+          cargo test --manifest-path launcher/ui/Cargo.toml
           cargo run -p infernal-cli -- catalog check catalog/catalog.json
+      - name: Catalog signature
+        shell: pwsh
+        run: |
+          $key = (Get-Content catalog/catalog-public-key.hex -Raw).Trim()
+          cargo run -p infernal-cli -- catalog verify --catalog catalog/catalog.json --signature catalog/catalog.json.sig --public-key $key
       - name: Build installer
         run: npx --yes @tauri-apps/cli@2 build
         working-directory: launcher
@@ -58,15 +64,22 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           body: |
-            ## Infernal Studio ${{ github.ref_name }}
+            ## Infernal Studio 1.0.0
 
             Descarga el instalador **..._x64-setup.exe** y ejecútalo. Se instala por
             usuario, con acceso directo en el escritorio y en el menú de inicio.
 
-            ### Novedades 0.9.0
-            - Catálogo con una sola app: ASCII Studio reúne imagen y vídeo.
-            - Fuera la entrada duplicada de ASCII Video Studio del catálogo.
-            - Catálogo embebido limpio para instalaciones nuevas y modo sin conexión.
+            ### Novedades 1.0.0
+            - **Actualizaciones fiables**: auto-actualización, actualizar al abrir,
+              «Cerrar y actualizar» con reapertura y reparación de builds republicados.
+            - **Rollback seguro**: la versión elegida queda fijada y las
+              auto-actualizaciones la respetan.
+            - **Catálogo firmado** (Ed25519) con verificación antes de parsear.
+            - **Copias externas** detectadas con opción de adoptarlas o retirarlas.
+            - **Apps retiradas** ocultas del catálogo con aviso para desinstalarlas.
+            - **UI reactiva**: las tarjetas se actualizan al instante.
+            - i18n español/inglés, accesibilidad de teclado y foco, rotación de logs
+              y auditoría de dependencias bloqueante.
 
             Verifica la descarga con `SHA256SUMS.txt`.
           files: dist/*

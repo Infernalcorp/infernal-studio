@@ -390,19 +390,9 @@ pub fn build_apps(snapshot: &Snapshot, channel: &str) -> Vec<AppView> {
             .cloned();
         apps.push(AppView::from_pair(Some(manifest.clone()), installed));
     }
-    for installed in &snapshot.installed {
-        if !snapshot
-            .catalog
-            .apps
-            .iter()
-            .any(|manifest| manifest.id == installed.id)
-        {
-            apps.push(AppView::from_pair(
-                installed.manifest.clone(),
-                Some(installed.clone()),
-            ));
-        }
-    }
+    // Las apps instaladas que ya no están en el catálogo (retiradas) no se
+    // mezclan con las tarjetas vigentes: la vista las muestra aparte para
+    // desinstalarlas.
     apps
 }
 
@@ -520,6 +510,31 @@ mod tests {
         assert_eq!(
             rows(&build_apps(&snap, "stable")),
             vec!["solo|App solo|2.0.0-rc.1|nightly"]
+        );
+    }
+
+    #[test]
+    fn build_apps_hides_installed_apps_retired_from_the_catalog() {
+        let mut snap = snapshot(vec![manifest("demo", "stable", "1.0.0")]);
+        snap.installed.push(InstalledInfo {
+            id: "ascii-video".to_string(),
+            name: "ASCII Video Studio".to_string(),
+            version: "2.2.0".to_string(),
+            active_version: "2.2.0".to_string(),
+            versions: vec!["2.2.0".to_string()],
+            path: r"C:\Apps\ascii-video.exe".to_string(),
+            folder: r"C:\Apps".to_string(),
+            installed_at: None,
+            latest_version: None,
+            update_available: false,
+            pinned: false,
+            repair_available: false,
+            running: false,
+            manifest: None,
+        });
+        assert_eq!(
+            rows(&build_apps(&snap, "stable")),
+            vec!["demo|App demo|1.0.0|stable"]
         );
     }
 

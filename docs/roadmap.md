@@ -49,6 +49,8 @@
 - [x] Candado contra instalaciones/actualizaciones duplicadas de la misma app.
 - [x] Detección de copias instaladas fuera del launcher (registro HKCU) con opción de adoptarlas o quitar solo la copia externa.
 - [x] Reparación cuando el catálogo republica otro build con el mismo número de versión (swap con respaldo).
+- [x] Tarjetas del catálogo reactivas al snapshot (sin esperar a cambiar de pestaña).
+- [x] Apps retiradas del catálogo ocultas de la lista y con aviso para desinstalarlas.
 - [x] Logs locales y diagnóstico.
 - [x] Auto-update del launcher mediante GitHub Releases.
 

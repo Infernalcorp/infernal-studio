@@ -2028,7 +2028,7 @@ dependencies = [
 
 [[package]]
 name = "infernal-launcher"
-version = "0.9.1"
+version = "1.0.0"
 dependencies = [
  "base64 0.22.1",
  "infernal-hub",
