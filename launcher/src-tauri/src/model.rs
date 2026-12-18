@@ -250,6 +250,9 @@ pub struct InstalledInfo {
     /// automáticas la respetan hasta que el usuario actualice a mano.
     #[serde(default)]
     pub pinned: bool,
+    /// El catálogo publica otro build con el mismo número de versión.
+    #[serde(default)]
+    pub repair_available: bool,
     pub running: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub manifest: Option<AppManifest>,

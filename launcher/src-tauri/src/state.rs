@@ -272,34 +272,47 @@ pub fn build_snapshot(app: &AppHandle) -> Result<Snapshot, String> {
             .flatten()
             .map(|version| version.to_string())
             .unwrap_or_else(|| app.version.to_string());
-        let manifest = app.manifest.clone().or_else(|| {
-            catalog
-                .apps
-                .iter()
-                .find(|manifest| manifest.id == app.id)
-                .cloned()
-        });
-        let name = manifest
-            .as_ref()
-            .map(|manifest| manifest.name.clone())
-            .unwrap_or_else(|| app.id.clone());
         let channel = app
             .manifest
             .as_ref()
             .map(|manifest| manifest.channel.as_str())
             .unwrap_or("stable");
-        let latest_version = catalog
+        let catalog_entry = catalog
             .apps
             .iter()
             .find(|manifest| manifest.id == app.id && manifest.channel == channel)
-            .or_else(|| catalog.apps.iter().find(|manifest| manifest.id == app.id))
-            .map(|manifest| manifest.version.clone());
+            .or_else(|| catalog.apps.iter().find(|manifest| manifest.id == app.id));
+        let manifest = app.manifest.clone().or_else(|| catalog_entry.cloned());
+        let name = manifest
+            .as_ref()
+            .map(|manifest| manifest.name.clone())
+            .unwrap_or_else(|| app.id.clone());
+        let latest_version = catalog_entry.map(|manifest| manifest.version.clone());
+        let current_version = app.version.to_string();
         let update_available = latest_version
             .as_ref()
-            .map(|latest| {
-                infernal_hub::update_available(&app.version.to_string(), latest).unwrap_or(false)
-            })
+            .map(|latest| infernal_hub::update_available(&current_version, latest).unwrap_or(false))
             .unwrap_or(false);
+        // Mismo número de versión pero otro build publicado (SHA/tamaño distinto).
+        let repair_available = latest_version
+            .as_deref()
+            .is_some_and(|latest| latest == current_version)
+            && match (app.manifest.as_ref(), catalog_entry) {
+                (Some(installed_manifest), Some(catalog_manifest)) => {
+                    let platform = infernal_hub::current_platform();
+                    match (
+                        installed_manifest.platforms.get(platform),
+                        catalog_manifest.platforms.get(platform),
+                    ) {
+                        (Some(installed_asset), Some(catalog_asset)) => {
+                            installed_asset.sha256 != catalog_asset.sha256
+                                || installed_asset.size != catalog_asset.size
+                        }
+                        _ => false,
+                    }
+                }
+                _ => false,
+            };
         let pinned = infernal_hub::is_pinned(&state.paths.apps, &app.id).unwrap_or(false);
         let folder = app
             .path
@@ -323,6 +336,7 @@ pub fn build_snapshot(app: &AppHandle) -> Result<Snapshot, String> {
             installed_at,
             latest_version,
             update_available,
+            repair_available,
             pinned,
             running: running.contains(&app.id),
             manifest,

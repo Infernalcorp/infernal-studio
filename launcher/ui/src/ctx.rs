@@ -193,6 +193,18 @@ impl Ctx {
         self.update_with(id, false);
     }
 
+    /// Reinstala la misma versión cuando el catálogo publica otro build.
+    pub fn repair(&self, id: String) {
+        let ctx = *self;
+        self.run(
+            Some("Reparando instalación…".to_string()),
+            api::repair_app(id),
+            move |job| {
+                ctx.info(format!("Reparando {}…", job.app_name));
+            },
+        );
+    }
+
     /// Cierra la app si está abierta, instala la versión nueva y la reabre.
     pub fn close_and_update(&self, id: String) {
         self.update_with(id, true);

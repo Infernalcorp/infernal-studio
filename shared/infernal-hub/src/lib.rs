@@ -513,9 +513,28 @@ pub fn install_from_zip(
     root: impl AsRef<Path>,
     manifest: &AppManifest,
 ) -> Result<InstalledApp, HubError> {
+    install_zip(zip_path.as_ref(), root.as_ref(), manifest, false)
+}
+
+/// Repara/reinstala una versión ya instalada (por ejemplo si se republicó el
+/// mismo número de versión con otro build). La copia anterior se conserva
+/// hasta que la nueva queda escrita; si algo falla, se restaura.
+pub fn repair_from_zip(
+    zip_path: impl AsRef<Path>,
+    root: impl AsRef<Path>,
+    manifest: &AppManifest,
+) -> Result<InstalledApp, HubError> {
+    install_zip(zip_path.as_ref(), root.as_ref(), manifest, true)
+}
+
+fn install_zip(
+    zip_path: &Path,
+    root: &Path,
+    manifest: &AppManifest,
+    replace: bool,
+) -> Result<InstalledApp, HubError> {
     manifest.validate()?;
     validate_id(&manifest.id)?;
-    let root = root.as_ref();
     let version = manifest.version()?;
     let platform = current_platform();
     if !manifest.platforms.contains_key(platform) {
@@ -527,7 +546,7 @@ pub fn install_from_zip(
     let _ = fs::remove_dir_all(&staging);
     fs::create_dir_all(&staging)?;
 
-    let result = extract_zip(zip_path.as_ref(), &staging).and_then(|_| {
+    let result = extract_zip(zip_path, &staging).and_then(|_| {
         let entry = locate_entrypoint(&staging, &manifest.entrypoint)
             .ok_or_else(|| HubError::MissingEntrypoint(manifest.entrypoint.clone()))?;
         let relative = entry
@@ -535,22 +554,48 @@ pub fn install_from_zip(
             .map_err(|_| HubError::MissingEntrypoint(manifest.entrypoint.clone()))?
             .to_path_buf();
         let final_dir = app_root.join(version.to_string());
-        if final_dir.exists() {
+        if final_dir.exists() && !replace {
             return Err(HubError::AlreadyInstalled(version.to_string()));
         }
         fs::create_dir_all(&app_root)?;
-        fs::rename(&staging, &final_dir)?;
-        let record = InstallRecord {
-            schema: 1,
-            manifest: manifest.clone(),
-            platform: platform.to_string(),
-            installed_at: unix_timestamp(),
+        let backup = if final_dir.exists() {
+            let backup = app_root.join(format!(".backup-{}-{}", version, std::process::id()));
+            let _ = fs::remove_dir_all(&backup);
+            fs::rename(&final_dir, &backup)?;
+            Some(backup)
+        } else {
+            None
         };
-        fs::write(
-            final_dir.join("install.json"),
-            serde_json::to_vec_pretty(&record)?,
-        )?;
-        write_active(&app_root, &version)?;
+        if let Err(error) = fs::rename(&staging, &final_dir) {
+            if let Some(backup) = &backup {
+                let _ = fs::rename(backup, &final_dir);
+            }
+            return Err(error.into());
+        }
+        let written = (|| -> Result<(), HubError> {
+            let record = InstallRecord {
+                schema: 1,
+                manifest: manifest.clone(),
+                platform: platform.to_string(),
+                installed_at: unix_timestamp(),
+            };
+            fs::write(
+                final_dir.join("install.json"),
+                serde_json::to_vec_pretty(&record)?,
+            )?;
+            write_active(&app_root, &version)?;
+            Ok(())
+        })();
+        if let Err(error) = written {
+            let _ = fs::remove_dir_all(&final_dir);
+            if let Some(backup) = &backup {
+                let _ = fs::rename(backup, &final_dir);
+            }
+            return Err(error);
+        }
+        if let Some(backup) = backup {
+            let _ = fs::remove_dir_all(backup);
+        }
         Ok(InstalledApp {
             id: manifest.id.clone(),
             version,
@@ -979,6 +1024,40 @@ mod tests {
         assert_eq!(scanned[0].id, "demo-app");
         assert!(uninstall(root.join("apps"), "demo-app", None).unwrap());
         assert!(scan_installed(root.join("apps")).unwrap().is_empty());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn repairs_same_version_with_a_new_build() {
+        let root = std::env::temp_dir().join(format!("infernal-hub-repair-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let zip_path = root.join("demo.zip");
+        write_zip(&zip_path);
+        let apps = root.join("apps");
+        let manifest = manifest("0.1.0");
+        install_from_zip(&zip_path, &apps, &manifest).unwrap();
+        assert!(matches!(
+            install_from_zip(&zip_path, &apps, &manifest),
+            Err(HubError::AlreadyInstalled(_))
+        ));
+
+        let rebuilt = root.join("rebuilt.zip");
+        let file = File::create(&rebuilt).unwrap();
+        let mut zip = ZipWriter::new(file);
+        zip.start_file("demo.exe", SimpleFileOptions::default())
+            .unwrap();
+        zip.write_all(b"build nuevo").unwrap();
+        zip.finish().unwrap();
+        let repaired = repair_from_zip(&rebuilt, &apps, &manifest).unwrap();
+        assert_eq!(fs::read(&repaired.path).unwrap(), b"build nuevo");
+        assert_eq!(scan_installed(&apps).unwrap().len(), 1);
+        let leftovers = fs::read_dir(apps.join("demo-app"))
+            .unwrap()
+            .filter_map(|entry| entry.ok())
+            .filter(|entry| entry.file_name().to_string_lossy().starts_with('.'))
+            .count();
+        assert_eq!(leftovers, 0);
         let _ = fs::remove_dir_all(&root);
     }
 

@@ -469,6 +469,7 @@ fn CardActions(app: AppView) -> impl IntoView {
     let ctx = app_ctx();
     let installed = app.installed;
     let update = app.update_available;
+    let repair = app.repair_available;
     let running = app.running;
     let id = app.id.clone();
     let name = app.name.clone();
@@ -499,6 +500,22 @@ fn CardActions(app: AppView) -> impl IntoView {
         view! {
             <button class="primary" on:click=move |_| ctx.update(update_id.clone())>
                 "ACTUALIZAR"
+            </button>
+            <button
+                class="square"
+                title="Abrir"
+                aria-label="Abrir"
+                on:click=move |_| ctx.launch(open_id.clone(), open_name.clone())
+            ><Icon name="play"/></button>
+        }
+        .into_view()
+    } else if installed && repair {
+        let repair_id = id.clone();
+        let open_id = id.clone();
+        let open_name = name.clone();
+        view! {
+            <button class="primary" on:click=move |_| ctx.repair(repair_id.clone())>
+                {move || t(&ctx.lang(), "actions.repair")}
             </button>
             <button
                 class="square"
@@ -1491,6 +1508,7 @@ fn DetailContent(app: AppView) -> impl IntoView {
     let repo = app.repo.clone();
     let installed = app.installed;
     let update = app.update_available;
+    let repair = app.repair_available;
     let running = app.running;
     let versions = app.versions.clone();
     let active = app
@@ -1622,6 +1640,20 @@ fn DetailContent(app: AppView) -> impl IntoView {
         view! {
             <button class="primary" on:click=move |_| ctx.update(update_id.clone())>
                 "ACTUALIZAR"
+            </button>
+            <button
+                class="button"
+                on:click=move |_| ctx.launch(open_id.clone(), open_name.clone())
+            >"ABRIR"</button>
+        }
+        .into_view()
+    } else if installed && repair {
+        let repair_id = id.clone();
+        let open_id = id.clone();
+        let open_name = name.clone();
+        view! {
+            <button class="primary" on:click=move |_| ctx.repair(repair_id.clone())>
+                {move || t(&ctx.lang(), "actions.repair")}
             </button>
             <button
                 class="button"

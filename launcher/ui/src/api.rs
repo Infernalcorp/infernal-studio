@@ -108,6 +108,10 @@ pub async fn install_app(id: String) -> Result<JobInfo, String> {
     call("install_app", object(vec![("id", JsValue::from_str(&id))])).await
 }
 
+pub async fn repair_app(id: String) -> Result<JobInfo, String> {
+    call("repair_app", object(vec![("id", JsValue::from_str(&id))])).await
+}
+
 pub async fn update_app(id: String, close_running: bool) -> Result<JobInfo, String> {
     call(
         "update_app",

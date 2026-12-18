@@ -224,6 +224,11 @@ pub fn update_app(
 }
 
 #[tauri::command]
+pub fn repair_app(app: AppHandle, id: String) -> Result<JobInfo, String> {
+    begin_install_with(&app, &id, "repair", false, false)
+}
+
+#[tauri::command]
 pub fn update_all(app: AppHandle) -> Result<Vec<JobInfo>, String> {
     let (catalog, installed, preferred_channel) = {
         let state = app.state::<AppState>();
@@ -1784,6 +1789,11 @@ fn begin_install_with(
                 ));
             }
         }
+        "repair" => {
+            if installed.is_none() {
+                return Err(format!("{} no está instalada.", manifest.name));
+            }
+        }
         _ => {
             let Some(installed) = &installed else {
                 return Err(format!("{} no está instalada.", manifest.name));
@@ -1806,8 +1816,13 @@ fn begin_install_with(
                 tracked_pid.is_some() || crate::util::process_image_running(&current.path);
             if running {
                 if !close_running {
+                    let action = if kind == "repair" {
+                        "repararla"
+                    } else {
+                        "actualizarla"
+                    };
                     return Err(format!(
-                        "{} está en ejecución. Ciérrala antes de actualizarla.",
+                        "{} está en ejecución. Ciérrala antes de {action}.",
                         manifest.name
                     ));
                 }
@@ -1847,8 +1862,17 @@ fn begin_install_with(
     );
 
     let task_app = app.clone();
+    let replace = kind == "repair";
     tauri::async_runtime::spawn_blocking(move || {
-        run_install(task_app, job_id, manifest, cancel, keep_versions, relaunch)
+        run_install(
+            task_app,
+            job_id,
+            manifest,
+            cancel,
+            keep_versions,
+            relaunch,
+            replace,
+        )
     });
     Ok(info)
 }
@@ -1860,6 +1884,7 @@ fn run_install(
     cancel: Arc<AtomicBool>,
     keep_versions: usize,
     relaunch: bool,
+    replace: bool,
 ) {
     let state = app.state::<AppState>();
     let _guard = state.write_lock.lock().unwrap();
@@ -1953,7 +1978,11 @@ fn run_install(
         info.set_progress(asset.size, asset.size);
     });
 
-    let installed = infernal_hub::install_from_zip(&tmp, &state.paths.apps, &manifest);
+    let installed = if replace {
+        infernal_hub::repair_from_zip(&tmp, &state.paths.apps, &manifest)
+    } else {
+        infernal_hub::install_from_zip(&tmp, &state.paths.apps, &manifest)
+    };
     let _ = std::fs::remove_file(&tmp);
 
     match installed {

@@ -90,6 +90,10 @@ lock de escritura.
 - Un rollback guarda `rollback.json` con la versión elegida; mientras siga
   activa, la app queda «FIJADA» y las actualizaciones automáticas la respetan.
   Una actualización manual la desfija.
+- Si el catálogo publica otro build con el mismo número de versión (SHA-256 o
+  tamaño distintos), la tarjeta ofrece **REPARAR**: descarga y verifica el ZIP
+  nuevo, lo extrae en staging y sustituye la carpeta de la versión conservando
+  la anterior como respaldo hasta que la nueva queda escrita.
 - Solo puede haber un trabajo de instalación/actualización por app a la vez.
 - Desinstalar elimina una versión concreta o la app completa.
 

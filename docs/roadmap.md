@@ -48,6 +48,7 @@
 - [x] Auto-actualización y actualización al abrir desde accesos directos; respetan versiones fijadas con rollback y canales.
 - [x] Candado contra instalaciones/actualizaciones duplicadas de la misma app.
 - [x] Detección de copias instaladas fuera del launcher (registro HKCU) con opción de adoptarlas o quitar solo la copia externa.
+- [x] Reparación cuando el catálogo republica otro build con el mismo número de versión (swap con respaldo).
 - [x] Logs locales y diagnóstico.
 - [x] Auto-update del launcher mediante GitHub Releases.
 

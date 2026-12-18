@@ -164,6 +164,7 @@ fn main() {
             commands::test_source,
             commands::install_app,
             commands::update_app,
+            commands::repair_app,
             commands::update_all,
             commands::cancel_job,
             commands::rollback_app,

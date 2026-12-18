@@ -149,6 +149,8 @@ pub struct InstalledInfo {
     pub update_available: bool,
     #[serde(default)]
     pub pinned: bool,
+    #[serde(default)]
+    pub repair_available: bool,
     pub running: bool,
     #[serde(default)]
     pub manifest: Option<AppManifest>,
@@ -254,6 +256,7 @@ pub struct AppView {
     pub versions: Vec<String>,
     pub installed: bool,
     pub update_available: bool,
+    pub repair_available: bool,
     pub pinned: bool,
     pub running: bool,
     pub installed_at: Option<String>,
@@ -343,6 +346,10 @@ impl AppView {
                 .unwrap_or_default(),
             installed: installed.is_some(),
             update_available,
+            repair_available: installed
+                .as_ref()
+                .map(|installed| installed.repair_available)
+                .unwrap_or(false),
             pinned: installed
                 .as_ref()
                 .map(|installed| installed.pinned)
