@@ -31,5 +31,5 @@ No abras issues públicos para vulnerabilidades sin corregir.
 
 ## Dependencias
 
-La CI ejecuta `rustsec/audit-check` sobre `Cargo.lock`. Las dependencias de la
-app Python se revisan con las advisories de PyPI antes de cada release.
+La CI ejecuta `cargo audit` sobre `Cargo.lock` del workspace y de la UI. No hay
+dependencias de Python: ASCII Studio es una app Rust + Tauri.

@@ -91,7 +91,8 @@
 - [x] Interfaz en español e inglés con selector en Ajustes.
 - [ ] Auditoría de contraste con herramienta externa.
 - [ ] Script E2E automatizado.
-- [ ] Sustituir PyQt6 (GPL) por PySide6 (LGPL) o completar el port Rust.
+- [x] App Python antigua (ASCII Video Studio) retirada: sin código Python en el
+  repositorio de ASCII Studio ni entrada en el catálogo.
 
 ## Fase 8 — ASCII Studio nativo (Rust)
 
@@ -121,7 +122,5 @@
 - [x] 4.1.0 «Auditoría y pulido»: GIF sin bloqueo, cierre de animación y menús sin duplicados.
 - [x] 4.1.1 «Escritorio y fluidez»: fallback del diálogo nativo y sliders sin re-render.
 - [ ] Export avanzado (WebM/MP4 con audio opcional y rango).
-- [ ] ASCII Studio 4.0 «Video Lab»: capas, timeline multi-pista y efectos de
-  entrada/pulso/disolución.
 - [ ] Editor de glifos y efectos no destructivos.
-- [ ] Port completo del motor Python y paridad de presets.
+- [x] Único motor nativo Rust: sin código Python en el repositorio.

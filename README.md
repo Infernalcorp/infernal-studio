@@ -33,11 +33,12 @@ la actualiza; si depende de la propia app, solo te avisa y se actualiza al
 abrirla.
 
 La pestaña **INFERNAL** muestra únicamente las apps publicadas por Infernal
-Studio (como ASCII Video Studio); tus apps viven en MIS APPS, sin mezclarse.
+Studio (como ASCII Studio 4.1.2); tus apps viven en MIS APPS, sin mezclarse.
 
-La suite incluye **ASCII Studio 3.0**, un editor profesional de imagen en arte
-ASCII con motor shape-match, capas, selecciones inteligentes y exportación para
-terminal, web e impresión. Se instala y actualiza desde este mismo launcher.
+La suite incluye **ASCII Studio 4.1.2**, un editor profesional de imagen, vídeo
+y animación en arte ASCII con motor shape-match, capas, selecciones inteligentes
+y exportación para terminal, web e impresión. Se instala y actualiza desde este
+mismo launcher.
 
 ## Capturas
 

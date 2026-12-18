@@ -26,20 +26,20 @@ desinstalar** sin tocar la instalación real del usuario.
 
 ```js
 await invoke('refresh_catalog', { force: true });   // debe listar las apps
-const job = await invoke('install_app', { id: 'ascii-video' });
+const job = await invoke('install_app', { id: 'ascii-studio' });
 await invoke('snapshot');                           // jobs[].phase/percent/done
-await invoke('uninstall_app', { id: 'ascii-video', version: null });
+await invoke('uninstall_app', { id: 'ascii-studio', version: null });
 ```
 
 ## Comprobaciones
 
-- El catálogo muestra `ascii-video:2.2.0` aunque no esté instalada.
+- El catálogo muestra `ascii-studio` (4.1.2 o la última publicada) aunque no esté instalada.
 - `install_app` descarga, verifica SHA-256 y publica la versión.
-- Existen `Escritorio\ASCII Video Studio.lnk` y
-  `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Infernal Studio\ASCII Video Studio.lnk`.
+- Existen `Escritorio\ASCII Studio.lnk` y
+  `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Infernal Studio\ASCII Studio.lnk`.
 - El `.lnk` tiene `TargetPath = infernal-launcher.exe` y
-  `Arguments = --launch ascii-video`.
-- Abrir el `.lnk` lanza la app (el log muestra `lanzada ascii-video`).
+  `Arguments = --launch ascii-studio`.
+- Abrir el `.lnk` lanza la app (el log muestra `lanzada ascii-studio`).
 - `uninstall_app` borra la versión instalada y ambos accesos.
 
 ## Comprobaciones de la iteración 0.8

@@ -24,18 +24,3 @@
 
 El motor de conversión, el modelo de celdas/capas y los exportadores son código
 propio (MIT). No se distribuye ningún binario de Python en esta app.
-
-## ASCII Video Studio (paquete 2.2.0)
-
-| Componente | Licencia | Nota |
-| --- | --- | --- |
-| PyQt6 / Qt 6 | GPLv3 o comercial | **Obligación GPL**: el binario se distribuye junto al código fuente público del mismo tag. Migración a PySide6 (LGPL) o al port Rust recomendada. |
-| OpenCV (opencv-python) | Apache-2.0 | |
-| NumPy | BSD-3-Clause | |
-| Pillow | HPND | |
-| tqdm | MPL-2.0 / MIT | |
-| Motor `ascii_engine` | MIT | Código propio (Rust) |
-
-La app Python es una medida temporal; el objetivo es el port nativo en Rust
-(ver `docs/roadmap.md`), que elimina la dependencia de Qt/PyQt y reduce el
-tamaño de ~104 MB a unos pocos MB.
