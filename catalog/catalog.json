@@ -1,12 +1,12 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-18T17:41:44Z",
+  "generated_at": "2026-12-18T19:52:56Z",
   "apps": [
     {
       "schema": 1,
       "id": "ascii-studio",
       "name": "ASCII Studio",
-      "version": "4.2.1",
+      "version": "4.2.2",
       "channel": "stable",
       "min_launcher": "0.1.0",
       "description": "Editor de arte ASCII para imagen, vídeo y animación con capas, glifos animados, timeline y exportación.",
@@ -17,13 +17,13 @@
       "entrypoint": "ascii-studio.exe",
       "platforms": {
         "windows-x86_64": {
-          "url": "https://github.com/Infernalcorp/Ascii-studio/releases/download/ascii-studio-v4.2.1/ASCIIStudio-4.2.1-windows-x64.zip",
-          "sha256": "0182cc850f0f8ea8edc4a36fc42edaba06dbe68532d84457d52f0739e0bd46d7",
-          "size": 3140711
+          "url": "https://github.com/Infernalcorp/Ascii-studio/releases/download/ascii-studio-v4.2.2/ASCIIStudio-4.2.2-windows-x64.zip",
+          "sha256": "8708894a44df920c2a71f88dec11e8bfa7f265314b13925a0ac27697c48143be",
+          "size": 3156731
         }
       },
-      "published_at": "2026-12-18T17:41:44Z",
-      "changelog": "ASCII Studio 4.2.1: apertura fiable de archivos, timeline estable y captura rapida"
+      "published_at": "2026-12-18T19:52:56Z",
+      "changelog": "ASCII Studio 4.2.2: video WebM directo, sliders en vivo, formas, HTML y cierre seguro"
     }
   ]
 }
