@@ -98,6 +98,19 @@ comprobación de app en ejecución antes de actualizar, deduplicación de intent
 de auto-actualización por `(app, versión)` y fijación de la versión elegida por
 el usuario. La implementación es código propio.
 
+## Copias instaladas fuera del launcher
+
+- Al arrancar (y tras cada comprobación del catálogo) el launcher lee las
+  entradas de «Aplicaciones instaladas» del usuario actual
+  (`HKCU\...\Uninstall`) y empareja por nombre con las apps del catálogo.
+  El resultado se guarda en el snapshot como `external_apps`.
+- Si aparece una copia externa, la vista de catálogo muestra un aviso con dos
+  acciones: **ADOPTAR** (retira la copia externa con su desinstalador oficial en
+  modo silencioso e instala/actualiza la app con el launcher) o **QUITAR COPIA
+  EXTERNA** (solo desinstala la copia ajena; la del launcher no se toca).
+- Las copias dentro de la carpeta gestionada por el launcher nunca se marcan
+  como externas.
+
 ## Apps locales (MIS APPS)
 
 - Se persisten en `custom-apps.json` bajo la carpeta de datos.

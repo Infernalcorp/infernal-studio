@@ -47,6 +47,7 @@
 - [x] Detección de app en ejecución aunque se haya abierto fuera del launcher.
 - [x] Auto-actualización y actualización al abrir desde accesos directos; respetan versiones fijadas con rollback y canales.
 - [x] Candado contra instalaciones/actualizaciones duplicadas de la misma app.
+- [x] Detección de copias instaladas fuera del launcher (registro HKCU) con opción de adoptarlas o quitar solo la copia externa.
 - [x] Logs locales y diagnóstico.
 - [x] Auto-update del launcher mediante GitHub Releases.
 

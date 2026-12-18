@@ -195,8 +195,22 @@ pub struct Snapshot {
     pub jobs: Vec<JobInfo>,
     pub running: Vec<String>,
     pub custom_apps: Vec<CustomAppInfo>,
+    #[serde(default)]
+    pub external_apps: Vec<ExternalInstall>,
     pub data_dir: String,
     pub logs_dir: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct ExternalInstall {
+    pub app_id: String,
+    pub display_name: String,
+    #[serde(default)]
+    pub version: Option<String>,
+    #[serde(default)]
+    pub location: Option<String>,
+    #[serde(default)]
+    pub uninstall_string: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -465,6 +479,7 @@ mod tests {
             jobs: Vec::new(),
             running: Vec::new(),
             custom_apps: Vec::new(),
+            external_apps: Vec::new(),
             data_dir: String::new(),
             logs_dir: String::new(),
         }

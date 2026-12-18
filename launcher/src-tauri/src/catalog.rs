@@ -167,6 +167,8 @@ pub fn refresh_with(
 
     if any_ok {
         notify_updates(app, &previous, &catalog);
+        #[cfg(target_os = "windows")]
+        crate::external::refresh(app);
         if allow_auto_update {
             crate::commands::trigger_auto_updates(app);
         }

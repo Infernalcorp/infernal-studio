@@ -229,6 +229,34 @@ impl Ctx {
         );
     }
 
+    /// Migra una copia instalada fuera del launcher a la gestión del launcher.
+    pub fn adopt_external(&self, id: String, name: String) {
+        let ctx = *self;
+        self.run(
+            Some(format!("Migrando {name} al launcher…")),
+            api::adopt_external_app(id),
+            move |_| {
+                ctx.info(format!(
+                    "{name}: retirando la copia externa e instalando con el launcher…"
+                ))
+            },
+        );
+    }
+
+    /// Desinstala solo la copia externa; la copia del launcher (si existe) queda.
+    pub fn remove_external(&self, id: String, name: String) {
+        let ctx = *self;
+        self.run(
+            Some(format!("Quitando la copia externa de {name}…")),
+            api::remove_external_app(id),
+            move |_| {
+                ctx.info(format!(
+                    "{name}: copia externa en proceso de desinstalación."
+                ))
+            },
+        );
+    }
+
     pub fn cancel_job(&self, job_id: String) {
         let ctx = *self;
         spawn_local(async move {

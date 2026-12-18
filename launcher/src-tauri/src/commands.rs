@@ -1045,6 +1045,120 @@ pub fn create_app_shortcut(app: AppHandle, id: String) -> Result<usize, String> 
     write_app_shortcuts(&app, &id, true)
 }
 
+/// Quita la copia de una app instalada fuera del launcher ejecutando su
+/// desinstalador oficial en modo silencioso. La copia gestionada por el
+/// launcher, si existe, no se toca.
+#[tauri::command]
+pub fn remove_external_app(app: AppHandle, id: String) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        let task_app = app.clone();
+        std::thread::spawn(move || {
+            let result = crate::external::uninstall_now(&task_app, &id);
+            {
+                let state = task_app.state::<AppState>();
+                match result {
+                    Ok(install) => state.paths.log(
+                        "INFO",
+                        &format!(
+                            "copia externa de {id} desinstalada ({})",
+                            install.display_name
+                        ),
+                    ),
+                    Err(error) => {
+                        state.paths.log(
+                            "ERROR",
+                            &format!("no se pudo quitar la copia externa de {id}: {error}"),
+                        );
+                        state.add_notification(Notification::new(
+                            format!("No se pudo quitar {id}"),
+                            error,
+                            "uninstall",
+                        ));
+                    }
+                }
+            }
+            crate::external::refresh(&task_app);
+            state::emit_snapshot(&task_app);
+        });
+        Ok(())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (app, id);
+        Err("Solo disponible en Windows.".to_string())
+    }
+}
+
+/// Adopta una copia externa: retira la copia ajena al launcher y deja la app
+/// instalada y gestionada por el launcher (última versión del catálogo).
+#[tauri::command]
+pub fn adopt_external_app(app: AppHandle, id: String) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        let state = app.state::<AppState>();
+        let catalog = state.catalog.read().unwrap().catalog.clone();
+        if !catalog.apps.iter().any(|manifest| manifest.id == id) {
+            return Err(format!("{id} no está en el catálogo."));
+        }
+        let task_app = app.clone();
+        let task_id = id.clone();
+        std::thread::spawn(move || {
+            {
+                let state = task_app.state::<AppState>();
+                match crate::external::uninstall_now(&task_app, &task_id) {
+                    Ok(_) => state.paths.log(
+                        "INFO",
+                        &format!("copia externa de {task_id} retirada; instalando con el launcher"),
+                    ),
+                    Err(error) => {
+                        state.paths.log(
+                            "WARN",
+                            &format!("no se pudo quitar la copia externa de {task_id}: {error}"),
+                        );
+                        state.add_notification(Notification::new(
+                            format!("No se pudo quitar la copia externa de {task_id}"),
+                            format!("{error} Se instalará la versión del launcher igualmente."),
+                            "uninstall",
+                        ));
+                    }
+                }
+            }
+            crate::external::refresh(&task_app);
+            let managed = {
+                let state = task_app.state::<AppState>();
+                infernal_hub::scan_installed(&state.paths.apps)
+                    .map(|apps| apps.into_iter().any(|app| app.id == task_id))
+                    .unwrap_or(false)
+            };
+            let kind = if managed { "update" } else { "install" };
+            if let Err(error) = begin_install(&task_app, &task_id, kind) {
+                let state = task_app.state::<AppState>();
+                state
+                    .paths
+                    .log("ERROR", &format!("no se pudo adoptar {task_id}: {error}"));
+                if managed {
+                    // Ya estaba gestionada y solo faltaba refrescar accesos directos.
+                    let _ = write_app_shortcuts(&task_app, &task_id, true);
+                } else {
+                    state.add_notification(Notification::new(
+                        format!("No se pudo adoptar {task_id}"),
+                        error,
+                        "install",
+                    ));
+                }
+                state::emit_snapshot(&task_app);
+            }
+        });
+        Ok(())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (app, id);
+        Err("Solo disponible en Windows.".to_string())
+    }
+}
+
 pub fn launch_arg_from(args: &[String]) -> Option<String> {
     args.iter()
         .position(|arg| arg == "--launch")

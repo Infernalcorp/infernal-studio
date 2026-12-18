@@ -123,6 +123,22 @@ pub async fn update_all() -> Result<Vec<JobInfo>, String> {
     call("update_all", JsValue::UNDEFINED).await
 }
 
+pub async fn adopt_external_app(id: String) -> Result<(), String> {
+    call(
+        "adopt_external_app",
+        object(vec![("id", JsValue::from_str(&id))]),
+    )
+    .await
+}
+
+pub async fn remove_external_app(id: String) -> Result<(), String> {
+    call(
+        "remove_external_app",
+        object(vec![("id", JsValue::from_str(&id))]),
+    )
+    .await
+}
+
 pub async fn cancel_job(job_id: String) -> Result<(), String> {
     call(
         "cancel_job",

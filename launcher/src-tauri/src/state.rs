@@ -8,8 +8,8 @@ use infernal_protocol::{Catalog, CATALOG_SCHEMA};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::model::{
-    CatalogCache, CustomAppInfo, CustomAppRecord, InstalledInfo, JobInfo, Notification, Settings,
-    Snapshot, SourceCache, SourceError, SourceInfo,
+    CatalogCache, CustomAppInfo, CustomAppRecord, ExternalInstall, InstalledInfo, JobInfo,
+    Notification, Settings, Snapshot, SourceCache, SourceError, SourceInfo,
 };
 use crate::paths::AppPaths;
 use crate::util;
@@ -39,6 +39,8 @@ pub struct AppState {
     /// Pares `(app_id, versión)` que ya se intentaron actualizar automáticamente
     /// en esta sesión, para no reintentar en bucle en cada comprobación.
     pub auto_update_attempted: Mutex<HashSet<(String, String)>>,
+    /// Copias de apps del catálogo detectadas fuera del launcher.
+    pub external_apps: Mutex<Vec<ExternalInstall>>,
     pub notifications: Mutex<Vec<Notification>>,
     pub custom_apps: Mutex<Vec<CustomAppRecord>>,
     /// Catálogo oficial de ArtCraft (solo lectura, solo Windows).
@@ -61,6 +63,10 @@ impl AppState {
         }
         #[cfg(target_os = "windows")]
         let artcraft_catalog = crate::artcraft_catalog::load(&paths);
+        #[cfg(target_os = "windows")]
+        let external_apps = crate::external::scan(&catalog, &paths.apps);
+        #[cfg(not(target_os = "windows"))]
+        let external_apps = Vec::new();
         Self {
             paths,
             settings: Mutex::new(settings),
@@ -75,6 +81,7 @@ impl AppState {
             jobs: Mutex::new(HashMap::new()),
             running: Mutex::new(HashMap::new()),
             auto_update_attempted: Mutex::new(HashSet::new()),
+            external_apps: Mutex::new(external_apps),
             notifications: Mutex::new(notifications),
             custom_apps: Mutex::new(custom_apps),
             #[cfg(target_os = "windows")]
@@ -367,6 +374,8 @@ pub fn build_snapshot(app: &AppHandle) -> Result<Snapshot, String> {
         jobs
     };
 
+    let external_apps = state.external_apps.lock().unwrap().clone();
+
     Ok(Snapshot {
         launcher_version: app.package_info().version.to_string(),
         platform: infernal_hub::current_platform().to_string(),
@@ -382,6 +391,7 @@ pub fn build_snapshot(app: &AppHandle) -> Result<Snapshot, String> {
         jobs,
         running,
         custom_apps,
+        external_apps,
         data_dir: state.paths.data.to_string_lossy().to_string(),
         logs_dir: state.paths.logs.to_string_lossy().to_string(),
     })

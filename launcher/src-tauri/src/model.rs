@@ -325,8 +325,25 @@ pub struct Snapshot {
     pub jobs: Vec<JobInfo>,
     pub running: Vec<String>,
     pub custom_apps: Vec<CustomAppInfo>,
+    /// Copias de apps del catálogo instaladas fuera del launcher (registro HKCU).
+    #[serde(default)]
+    pub external_apps: Vec<ExternalInstall>,
     pub data_dir: String,
     pub logs_dir: String,
+}
+
+/// Copia de una app del catálogo detectada en «Aplicaciones instaladas» de
+/// Windows pero no gestionada por el launcher.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExternalInstall {
+    pub app_id: String,
+    pub display_name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub location: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uninstall_string: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

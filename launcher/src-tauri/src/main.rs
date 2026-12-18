@@ -13,6 +13,8 @@ mod appicon;
 #[cfg(target_os = "windows")]
 mod artcraft_catalog;
 #[cfg(target_os = "windows")]
+mod external;
+#[cfg(target_os = "windows")]
 mod fileinfo;
 
 use tauri::menu::MenuBuilder;
@@ -182,6 +184,8 @@ fn main() {
             commands::close_custom_app,
             commands::open_custom_app_folder,
             commands::create_app_shortcut,
+            commands::adopt_external_app,
+            commands::remove_external_app,
             commands::mark_notifications_read,
             commands::mark_all_notifications_read,
             commands::clear_notifications,

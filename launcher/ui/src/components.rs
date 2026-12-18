@@ -616,6 +616,64 @@ fn app_section(
     }
 }
 
+/// Aviso cuando existe una copia de una app del catálogo instalada fuera del
+/// launcher (por ejemplo con el instalador NSIS). Permite migrarla o quitar
+/// solo la copia externa.
+#[component]
+fn ExternalAppsBanner() -> impl IntoView {
+    let ctx = app_ctx();
+    let external = move || {
+        ctx.snapshot
+            .get()
+            .map(|snapshot| snapshot.external_apps)
+            .unwrap_or_default()
+    };
+    view! {
+        <For
+            each=external
+            key=|item| item.app_id.clone()
+            children=move |item| {
+                let name = item.display_name.clone();
+                let adopt_id = item.app_id.clone();
+                let adopt_name = name.clone();
+                let remove_id = item.app_id.clone();
+                let remove_name = name.clone();
+                let version = item
+                    .version
+                    .clone()
+                    .filter(|version| !version.trim().is_empty())
+                    .map(|version| format!(" v{version}"))
+                    .unwrap_or_default();
+                view! {
+                    <div class="external-banner" role="status">
+                        <div class="external-copy">
+                            <b>{move || t(&ctx.lang(), "external.title")}</b>
+                            <p>
+                                {format!(
+                                    "{}{} — {}",
+                                    name,
+                                    version,
+                                    t(&ctx.lang(), "external.desc")
+                                )}
+                            </p>
+                        </div>
+                        <div class="row-actions">
+                            <button
+                                class="button tiny"
+                                on:click=move |_| ctx.adopt_external(adopt_id.clone(), adopt_name.clone())
+                            >{move || t(&ctx.lang(), "external.adopt")}</button>
+                            <button
+                                class="button tiny danger"
+                                on:click=move |_| ctx.remove_external(remove_id.clone(), remove_name.clone())
+                            >{move || t(&ctx.lang(), "external.remove")}</button>
+                        </div>
+                    </div>
+                }
+            }
+        />
+    }
+}
+
 #[component]
 pub fn CatalogView(
     query: ReadSignal<String>,
@@ -672,6 +730,7 @@ pub fn CatalogView(
 
     view! {
         <main class="content">
+            <ExternalAppsBanner/>
             <Show when=move || !empty_catalog() fallback=move || view! {
                 <section class="empty-state">
                     <div class="empty-sigil" aria-hidden="true"><Icon name="sparkles"/></div>
